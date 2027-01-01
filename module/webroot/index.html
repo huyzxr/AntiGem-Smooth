@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>AntiGem Smooth &amp; Cool v1.2.0 · @huyzxr</title>
+  <title>AntiGem Smooth v1.4.0 · @huyzxr</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -274,8 +274,6 @@
       box-shadow: 0 0 0 5px var(--green-soft);
     }
 
-    .status-dot.warm { background: var(--orange); box-shadow: 0 0 0 5px var(--orange-soft); }
-    .status-dot.hot  { background: var(--red);    box-shadow: 0 0 0 5px var(--red-soft); }
     .status-dot.off  { background: var(--label-3); box-shadow: 0 0 0 5px var(--glass-bg-sub); }
 
     .status-title {
@@ -327,9 +325,8 @@
     .metric-sub {
       font-size: 10.5px;
       color: var(--label-3);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: pre-line;
+      line-height: 1.35;
     }
 
     /* CPU Core Strip */
@@ -586,6 +583,7 @@
     }
 
     .switch input:checked + .slider { background: var(--green); }
+    .switch input:disabled + .slider { opacity: .35; }
     .switch input:checked + .slider::before { transform: translateX(20px); }
 
     /* Range Sliders */
@@ -883,7 +881,7 @@
       <div class="brand">
         <div class="brand-row">
           <h1>AntiGem Smooth</h1>
-          <span id="verPill" class="ver-pill">v1.2.0</span>
+          <span id="verPill" class="ver-pill">v1.4.0</span>
         </div>
         <div id="deviceLine" class="subtitle">Đang đọc thông tin thiết bị...</div>
       </div>
@@ -908,7 +906,7 @@
             <div id="statusMeta" class="status-meta">--</div>
           </div>
         </div>
-        <label class="switch" aria-label="Enable guard">
+        <label class="switch" aria-label="Enable">
           <input id="swEnabled" type="checkbox" checked />
           <span class="slider"></span>
         </label>
@@ -918,17 +916,17 @@
         <div class="metric">
           <span class="metric-lbl" data-i18n="mTemp">Nhiệt độ</span>
           <span id="mTempVal" class="metric-val">--°C</span>
-          <span id="mTempSub" class="metric-sub">Vỏ -- · CPU --</span>
+          <span id="mTempSub" class="metric-sub">Vỏ --&#10;CPU --</span>
         </div>
         <div class="metric">
           <span class="metric-lbl" data-i18n="mIso">AntiGem cách ly</span>
           <span id="mIsoVal" class="metric-val">0/0</span>
-          <span id="mIsoSub" class="metric-sub">0 MB · UI an toàn</span>
+          <span id="mIsoSub" class="metric-sub">RAM --&#10;Swap --</span>
         </div>
         <div class="metric">
           <span class="metric-lbl" data-i18n="mRam">RAM trống</span>
           <span id="mRamVal" class="metric-val">-- GB</span>
-          <span id="mRamSub" class="metric-sub">Swap -- GB</span>
+          <span id="mRamSub" class="metric-sub">/ -- GB&#10;Swap -- GB</span>
         </div>
       </div>
 
@@ -950,7 +948,7 @@
           <span class="btn-sub" data-i18n="btnApplySub">Áp dụng lại cgroup tức thì</span>
         </button>
         <button id="btnReap" class="btn btn-soft" type="button">
-          <span data-i18n="btnReap">Dọn Gradle treo</span>
+          <span data-i18n="btnReap">Dọn Gradle rảnh</span>
           <span id="reapSub" class="btn-sub">0 daemon · 0 MB</span>
         </button>
       </div>
@@ -961,85 +959,62 @@
     <!-- PROFILE SELECTOR -->
     <section class="card">
       <div class="card-title">
-        <span data-i18n="secProfile">Chế độ chống lag &amp; làm mát</span>
+        <span data-i18n="secProfile">Chế độ khi có lệnh nặng</span>
         <span id="effBadge" class="ver-pill">balanced</span>
       </div>
       <div class="profile-grid">
         <button class="prof-card" data-profile="cool" type="button">
           <div class="prof-head">
             <span data-i18n="pCool">Siêu mát</span>
-            <span class="prof-badge">50% / 38%</span>
+            <span class="prof-badge">38%</span>
           </div>
-          <div class="prof-desc" data-i18n="pCoolDesc">Chừa 2 Big + Prime cho UI. Máy mát rượi, không giật khi chat lâu.</div>
+          <div class="prof-desc" data-i18n="pCoolDesc">Giữ lệnh nặng lại nhiều nhất. Máy mát nhất, build lâu gấp khoảng 3,3 lần.</div>
         </button>
         <button class="prof-card" data-profile="balanced" type="button">
           <div class="prof-head">
             <span data-i18n="pBal">Cân bằng</span>
-            <span class="prof-badge">68% / 52%</span>
+            <span class="prof-badge">52%</span>
           </div>
-          <div class="prof-desc" data-i18n="pBalDesc">Khuyên dùng. Tách Prime + 1 Big cho UI, AntiGem vẫn phản hồi nhanh.</div>
+          <div class="prof-desc" data-i18n="pBalDesc">Khuyên dùng. Máy đỡ nóng, build lâu gấp khoảng 2,2 lần.</div>
         </button>
         <button class="prof-card" data-profile="smooth_build" type="button">
           <div class="prof-head">
             <span data-i18n="pFast">Build mượt</span>
-            <span class="prof-badge">84% / 70%</span>
+            <span class="prof-badge">70%</span>
           </div>
-          <div class="prof-desc" data-i18n="pFastDesc">Mở thêm nhân Big để build APK nhanh hơn nhưng vẫn giữ Prime cho UI.</div>
+          <div class="prof-desc" data-i18n="pFastDesc">Build nhanh nhất mà màn hình vẫn mượt, lâu gấp khoảng 1,5 lần.</div>
         </button>
         <button class="prof-card" data-profile="stock" type="button">
           <div class="prof-head">
             <span data-i18n="pStock">Mặc định gốc</span>
             <span class="prof-badge">100%</span>
           </div>
-          <div class="prof-desc" data-i18n="pStockDesc">Tắt cách ly, trả toàn bộ chroot AntiGem về top-app nguyên bản.</div>
+          <div class="prof-desc" data-i18n="pStockDesc">Tắt hết. Build nhanh nhất nhưng màn hình dễ giật khi có lệnh nặng.</div>
         </button>
       </div>
     </section>
 
-    <!-- THERMAL & UCLAMP CONTROLS -->
+    <!-- SCREEN BOOST & HEAVY COMMANDS -->
     <section class="card">
       <div class="card-title">
-        <span data-i18n="secThermal">Bảo vệ nhiệt &amp; giới hạn xung</span>
+        <span data-i18n="secScreen">Màn hình &amp; lệnh nặng</span>
       </div>
       <div class="list">
         <div class="row">
           <div class="row-info">
-            <div class="row-title" data-i18n="tThermGuard">Bảo vệ nhiệt tự động (Thermal Guard)</div>
-            <div class="row-desc" data-i18n="tThermGuardDesc">Khi máy nóng vượt ngưỡng, tự động hạ tầng CPU &amp; uclamp cho đến khi dịu lại.</div>
+            <div class="row-title" data-i18n="tBoost">Tăng tốc màn hình khi dùng AntiGem</div>
+            <div class="row-desc" data-i18n="tBoostDesc">Tự chạy khi AntiGem hiện trên màn hình: chữ của AI ra đều hơn, cuộn ít khựng hơn. Rời AntiGem thì trả máy về như cũ.</div>
+            <div id="boostLast" class="row-desc"></div>
           </div>
-          <label class="switch"><input id="swTherm" type="checkbox" /><span class="slider"></span></label>
+          <label class="switch"><input id="swBoost" type="checkbox" /><span class="slider"></span></label>
         </div>
 
         <div class="range-block">
           <div class="range-head">
-            <span data-i18n="rUclamp">Trần hiệu năng uclamp.max</span>
-            <span id="valUclamp" class="range-val">Tự động</span>
+            <span data-i18n="rUclamp">Xung tối đa của lệnh nặng</span>
+            <span id="valUclamp" class="range-val">Theo chế độ</span>
           </div>
           <input id="rngUclamp" type="range" min="0" max="95" step="5" value="0" />
-        </div>
-
-        <div class="range-block">
-          <div class="range-head">
-            <span data-i18n="rBatt">Ngưỡng hạ nhiệt theo Pin</span>
-            <span id="valBatt" class="range-val">40°C</span>
-          </div>
-          <input id="rngBatt" type="range" min="34" max="46" step="1" value="40" />
-        </div>
-
-        <div class="range-block">
-          <div class="range-head">
-            <span data-i18n="rSkin">Ngưỡng hạ nhiệt theo Vỏ máy</span>
-            <span id="valSkin" class="range-val">45°C</span>
-          </div>
-          <input id="rngSkin" type="range" min="37" max="56" step="1" value="45" />
-        </div>
-
-        <div class="range-block">
-          <div class="range-head">
-            <span data-i18n="rCpu">Ngưỡng hạ nhiệt theo CPU</span>
-            <span id="valCpu" class="range-val">76°C</span>
-          </div>
-          <input id="rngCpu" type="range" min="55" max="90" step="1" value="76" />
         </div>
       </div>
     </section>
@@ -1053,23 +1028,16 @@
         <div class="row">
           <div class="row-info">
             <div class="row-title" data-i18n="tQuota">Giới hạn băng thông CPU (CFS Quota)</div>
-            <div class="row-desc" data-i18n="tQuotaDesc">Ngăn build/loop ngốn 100% toàn bộ các nhân cùng lúc.</div>
+            <div id="descQuota" class="row-desc" data-i18n="tQuotaDesc">Ngăn build/loop ngốn 100% toàn bộ các nhân cùng lúc.</div>
           </div>
           <label class="switch"><input id="swQuota" type="checkbox" /><span class="slider"></span></label>
         </div>
         <div class="row">
           <div class="row-info">
-            <div class="row-title" data-i18n="tIo">Cách ly I/O nền (blkio + ionice)</div>
-            <div class="row-desc" data-i18n="tIoDesc">Đẩy git, rg, gradle, npm xuống hàng đợi đọc/ghi nền để UI không khựng.</div>
+            <div class="row-title" data-i18n="tIo">Cách ly I/O nền (blkio)</div>
+            <div id="descIo" class="row-desc" data-i18n="tIoDesc">Đẩy git, rg, gradle, npm xuống hàng đợi đọc/ghi nền để UI không khựng.</div>
           </div>
           <label class="switch"><input id="swIo" type="checkbox" /><span class="slider"></span></label>
-        </div>
-        <div class="row">
-          <div class="row-info">
-            <div class="row-title" data-i18n="tProtectUi">Khiên bảo vệ app ai.antigem</div>
-            <div class="row-desc" data-i18n="tProtectUiDesc">Giữ giao diện Android của AntiGem luôn ở top-app, chỉ cách ly backend chroot.</div>
-          </div>
-          <label class="switch"><input id="swProtectUi" type="checkbox" /><span class="slider"></span></label>
         </div>
         <div class="row">
           <div class="row-info">
@@ -1080,8 +1048,8 @@
         </div>
         <div class="row">
           <div class="row-info">
-            <div class="row-title" data-i18n="tAutoReap">Tự dọn GradleDaemon khi thiếu RAM</div>
-            <div class="row-desc" data-i18n="tAutoReapDesc">Tự dừng GradleDaemon treo nếu RAM khả dụng xuống dưới 25% lâu hơn 10 phút.</div>
+            <div class="row-title" data-i18n="tAutoReap">Tự dọn Gradle không dùng nữa</div>
+            <div class="row-desc" data-i18n="tAutoReapDesc">Dừng Gradle/Kotlin daemon khi không build gì quá 10 phút. Không đụng bản build đang chạy.</div>
           </div>
           <label class="switch"><input id="swAutoReap" type="checkbox" /><span class="slider"></span></label>
         </div>
@@ -1100,7 +1068,7 @@
     <!-- LOGS -->
     <section class="card">
       <div class="card-title">
-        <span data-i18n="secLogs">Nhật ký bảo vệ</span>
+        <span data-i18n="secLogs">Nhật ký</span>
         <button id="btnClearLogs" class="small-btn" type="button" data-i18n="btnClear">Xóa log</button>
       </div>
       <pre id="logBox" class="log-box">--</pre>
@@ -1163,7 +1131,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const MOD_VER = "1.2.0";
+    const MOD_VER = "1.4.0";
     const ENGINE_CMD = `E="/data/adb/modules/antigem_smooth_huyzxr/bin/antigemsmooth.sh"; [ -f "$E" ] || E="/data/adb/modules_update/antigem_smooth_huyzxr/bin/antigemsmooth.sh"; sh "$E"`;
     const LINE_SEP = String.fromCharCode(30);
     const END_MARK = "ANTIGEMSMOOTH_END";
@@ -1184,53 +1152,52 @@
       vi: {
         demoBanner: "Đang xem ở chế độ mô phỏng (ngoài WebUI của SukiSU Nova / KernelSU / Magisk).",
         loading: "Đang kết nối...",
-        activeNormal: "Đang bảo vệ mượt & mát",
-        activeWarm: "Đang hạ nhiệt chủ động (Ấm)",
-        activeHot: "Chống quá nhiệt (Ép nhân nhỏ)",
-        inactive: "Đã tắt bảo vệ (Chế độ gốc)",
+        activeNormal: "Đang giữ AntiGem mượt",
+        inactive: "Đã tắt (chế độ gốc)",
+        noDaemon: "Dịch vụ nền chưa chạy · Bấm Tối ưu ngay",
         mTemp: "Nhiệt độ Pin",
+        skin: "Vỏ",
         mIso: "Chroot cách ly",
         mRam: "RAM trống",
         legUi: "UI riêng",
         btnApply: "Tối ưu ngay",
         btnApplySub: "Áp dụng lại cgroup tức thì",
-        btnReap: "Dọn Gradle treo",
-        secProfile: "Chế độ chống lag & làm mát",
+        btnReap: "Dọn Gradle rảnh",
+        secProfile: "Chế độ khi có lệnh nặng",
         pCool: "Siêu mát",
-        pCoolDesc: "Chừa 2 Big + Prime cho UI. Máy mát rượi, không giật khi chat lâu.",
+        pCoolDesc: "Giữ lệnh nặng lại nhiều nhất. Máy mát nhất, build lâu gấp khoảng 3,3 lần.",
         pBal: "Cân bằng",
-        pBalDesc: "Khuyên dùng. Tách Prime + 1 Big cho UI, AntiGem vẫn phản hồi nhanh.",
+        pBalDesc: "Khuyên dùng. Máy đỡ nóng, build lâu gấp khoảng 2,2 lần.",
         pFast: "Build mượt",
-        pFastDesc: "Mở thêm nhân Big để build APK nhanh hơn nhưng vẫn giữ Prime cho UI.",
+        pFastDesc: "Build nhanh nhất mà màn hình vẫn mượt, lâu gấp khoảng 1,5 lần.",
         pStock: "Mặc định gốc",
-        pStockDesc: "Tắt cách ly, trả toàn bộ chroot AntiGem về top-app nguyên bản.",
-        secThermal: "Bảo vệ nhiệt & giới hạn xung",
-        tThermGuard: "Bảo vệ nhiệt tự động (Thermal Guard)",
-        tThermGuardDesc: "Khi máy nóng vượt ngưỡng, tự động hạ tầng CPU & uclamp cho đến khi dịu lại.",
-        rUclamp: "Trần hiệu năng uclamp.max",
-        rBatt: "Ngưỡng hạ nhiệt theo Pin",
-        rSkin: "Ngưỡng hạ nhiệt theo Vỏ máy",
-        rCpu: "Ngưỡng hạ nhiệt theo CPU",
+        pStockDesc: "Tắt hết. Build nhanh nhất nhưng màn hình dễ giật khi có lệnh nặng.",
+        secScreen: "Màn hình & lệnh nặng",
+        tBoost: "Tăng tốc màn hình khi dùng AntiGem",
+        tBoostDesc: "Tự chạy khi AntiGem hiện trên màn hình: chữ của AI ra đều hơn, cuộn ít khựng hơn. Rời AntiGem thì trả máy về như cũ.",
+        boostLast: "Lần chạy gần nhất:",
+        boostNever: "Chưa chạy lần nào từ khi bật dịch vụ. Mở AntiGem là tự chạy.",
+        rUclamp: "Xung tối đa của lệnh nặng",
+        capTxt: "lệnh nặng tối đa",
         secIso: "Cách ly tiến trình & I/O",
         tQuota: "Giới hạn băng thông CPU (CFS Quota)",
         tQuotaDesc: "Ngăn build/loop ngốn 100% toàn bộ các nhân cùng lúc.",
-        tIo: "Cách ly I/O nền (blkio + ionice)",
+        tIo: "Cách ly I/O nền (blkio)",
         tIoDesc: "Đẩy git, rg, gradle, npm xuống hàng đợi đọc/ghi nền để UI không khựng.",
-        tProtectUi: "Khiên bảo vệ app ai.antigem",
-        tProtectUiDesc: "Giữ giao diện Android của AntiGem luôn ở top-app, chỉ cách ly backend chroot.",
         tOom: "Bảo vệ OOM cho Launcher / SystemUI",
         tOomDesc: "Tăng nhẹ điểm OOM cho worker nặng (java/node/clang), không động vào agy/claude.",
-        tAutoReap: "Tự dọn GradleDaemon khi thiếu RAM",
-        tAutoReapDesc: "Tự dừng GradleDaemon treo nếu RAM khả dụng xuống dưới 25% lâu hơn 10 phút.",
+        tAutoReap: "Tự dọn Gradle không dùng nữa",
+        tAutoReapDesc: "Dừng Gradle/Kotlin daemon khi không build gì quá 10 phút. Không đụng bản build đang chạy.",
+        unsupported: "Kernel của máy này không hỗ trợ nên mục này không có tác dụng.",
         secProcs: "Tiến trình AntiGem trực tiếp",
         btnReload: "Quét lại",
-        secLogs: "Nhật ký bảo vệ",
+        secLogs: "Nhật ký",
         btnClear: "Xóa log",
         secAuthor: "Tác giả & Mã nguồn",
         authorRole: "Tác giả · Ảnh đại diện đồng bộ thời gian thực từ GitHub",
         srcTitle: "Mã nguồn mở (GitHub)",
         relTitle: "Bản phát hành & Cập nhật OTA",
-        autoLbl: "Tự động theo chế độ",
+        autoLbl: "Theo chế độ",
         noProcs: "Chưa phát hiện tiến trình chroot AntiGem nào đang chạy.",
         toastSaved: "Đã áp dụng cài đặt mới",
         toastApplied: "Đã áp dụng lại cách ly tức thì",
@@ -1239,44 +1206,43 @@
       en: {
         demoBanner: "Preview mode (opened outside SukiSU Nova / KernelSU / Magisk WebUI).",
         loading: "Connecting...",
-        activeNormal: "Active · Smooth & Cool",
-        activeWarm: "Thermal Guard Active (Warm)",
-        activeHot: "Overheat Shield (Little Cores)",
-        inactive: "Guard Disabled (Stock Mode)",
+        activeNormal: "Keeping AntiGem smooth",
+        inactive: "Off (stock mode)",
+        noDaemon: "Background service is not running · Tap Optimize Now",
         mTemp: "Battery Temp",
+        skin: "Skin",
         mIso: "Chroot Isolated",
         mRam: "Available RAM",
         legUi: "UI Exclusive",
         btnApply: "Optimize Now",
         btnApplySub: "Re-apply cgroups instantly",
         btnReap: "Clean Idle Gradle",
-        secProfile: "Anti-Lag & Cooling Profile",
+        secProfile: "Mode while heavy commands run",
         pCool: "Ultra Cool",
-        pCoolDesc: "Reserves 2 Big + Prime for UI. Coolest phone & zero stutter.",
+        pCoolDesc: "Holds heavy commands back the most. Coolest phone, builds take about 3.3x as long.",
         pBal: "Balanced",
-        pBalDesc: "Recommended. Keeps Prime + 1 Big free for UI while AntiGem stays snappy.",
+        pBalDesc: "Recommended. Less heat, builds take about 2.2x as long.",
         pFast: "Smooth Build",
-        pFastDesc: "More Big cores for faster APK builds while still keeping Prime for UI.",
+        pFastDesc: "Fastest builds with a smooth screen, about 1.5x as long.",
         pStock: "Stock",
-        pStockDesc: "Disable isolation and return AntiGem chroot to stock top-app.",
-        secThermal: "Thermal Guard & Utilization Cap",
-        tThermGuard: "Automatic Thermal Guard",
-        tThermGuardDesc: "Automatically steps down CPU cores & uclamp.max when device gets warm.",
-        rUclamp: "Custom uclamp.max Ceiling",
-        rBatt: "Battery Temp Threshold",
-        rSkin: "Skin Temp Threshold",
-        rCpu: "CPU Temp Threshold",
+        pStockDesc: "Everything off. Fastest builds, but the screen may stutter while heavy commands run.",
+        secScreen: "Screen & Heavy Commands",
+        tBoost: "Screen boost while using AntiGem",
+        tBoostDesc: "Runs by itself while AntiGem is on screen: AI text appears more evenly and scrolling stutters less. Undone when you leave AntiGem.",
+        boostLast: "Last active:",
+        boostNever: "Not used yet since the service started. It starts when you open AntiGem.",
+        rUclamp: "Max clock for heavy commands",
+        capTxt: "heavy commands max",
         secIso: "Process & I/O Isolation",
         tQuota: "CPU Bandwidth Cap (CFS Quota)",
         tQuotaDesc: "Prevents heavy builds or loops from saturating all cores simultaneously.",
-        tIo: "Background I/O Isolation (blkio + ionice)",
+        tIo: "Background I/O Isolation (blkio)",
         tIoDesc: "Moves git, rg, gradle, npm disk I/O to background queue so UI never stalls.",
-        tProtectUi: "ai.antigem UI Priority Shield",
-        tProtectUiDesc: "Keeps the Android app UI in top-app while isolating only the Linux chroot.",
         tOom: "OOM Shield for Launcher / SystemUI",
         tOomDesc: "Raises oom_score_adj slightly for heavy workers only (never touches agy/claude).",
         tAutoReap: "Auto-Reap Idle GradleDaemon",
-        tAutoReapDesc: "Stops lingering GradleDaemons when free RAM stays below 25% for >10 min.",
+        tAutoReapDesc: "Stops Gradle/Kotlin daemons after 10 minutes without a build. Never touches a running build.",
+        unsupported: "This device's kernel does not support it, so this switch has no effect.",
         secProcs: "Live AntiGem Processes",
         btnReload: "Scan",
         secLogs: "Activity Log",
@@ -1285,7 +1251,7 @@
         authorRole: "Author · Live avatar synced from GitHub",
         srcTitle: "Open Source Repository (GitHub)",
         relTitle: "Releases & OTA Updates",
-        autoLbl: "Auto (Profile)",
+        autoLbl: "By mode",
         noProcs: "No running AntiGem chroot processes detected.",
         toastSaved: "Setting applied live",
         toastApplied: "Isolation re-applied",
@@ -1382,7 +1348,7 @@
     // Lệnh chỉ đọc (tối ưu cho SukiSU Nova): SukiSU Nova thường bỏ qua lệnh gửi quá sớm khi vừa mở WebUI,
     // nên nếu chưa nhận phản hồi sau 900ms sẽ tự gửi thêm và nhận kết quả trả về đầu tiên.
     function readEngine(args) {
-      const waits = lastState ? [1800, 4000, 9000] : [900, 1500, 3000, 7000];
+      const waits = lastState ? [6000, 9000] : [900, 1500, 3000, 7000];
       return new Promise((resolve, reject) => {
         let i = 0, over = false, timer = 0;
         const attempt = () => {
@@ -1409,6 +1375,9 @@
         attempt();
       });
     }
+
+    const esc = v => String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const fmtMb = mb => mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
 
     function parseKV(text) {
       const obj = {};
@@ -1481,50 +1450,48 @@
       if (!active) {
         dot.classList.add("off");
         $("statusTitle").textContent = t("inactive");
-      } else if (st.THERMAL_STATE === "hot") {
-        dot.classList.add("hot");
-        $("statusTitle").textContent = t("activeHot");
-      } else if (st.THERMAL_STATE === "warm") {
-        dot.classList.add("warm");
-        $("statusTitle").textContent = t("activeWarm");
+      } else if (st.DAEMON_RUNNING !== "1") {
+        dot.classList.add("off");
+        $("statusTitle").textContent = t("noDaemon");
       } else {
         $("statusTitle").textContent = t("activeNormal");
       }
 
       const dTxt = st.DAEMON_RUNNING === "1" ? `Daemon #${st.DAEMON_PID}` : "Daemon OFF";
-      $("statusMeta").textContent = `${dTxt} · uclamp ${st.BG_UCLAMP}%/${st.HEAVY_UCLAMP}% · nice +${st.BG_NICE}/+${st.HEAVY_NICE}`;
+      $("statusMeta").textContent = active ? `${dTxt} · ${t("capTxt")} ${st.HEAVY_UCLAMP}%` : dTxt;
       $("swEnabled").checked = st.ENABLED === "1";
 
       const batt10 = Number(st.TEMP_BATT_10 || 0);
       const battStr = batt10 > 0 ? (batt10 / 10).toFixed(1) + "°C" : "--°C";
       $("mTempVal").textContent = battStr;
-      $("mTempVal").style.color = st.THERMAL_STATE === "hot" ? "var(--red)" : st.THERMAL_STATE === "warm" ? "var(--orange)" : "";
-      $("mTempSub").textContent = `Skin ${st.TEMP_SKIN_C || 0}°C · CPU ${st.TEMP_CPU_C || 0}°C`;
+      $("mTempSub").textContent = `${t("skin")} ${st.TEMP_SKIN_C || 0}°C\nCPU ${st.TEMP_CPU_C || 0}°C`;
 
       const iso = Number(st.ANTIGEM_ISOLATED_CNT || 0);
       const tot = Number(st.ANTIGEM_CHROOT_TOTAL || 0);
       $("mIsoVal").textContent = `${iso}/${tot}`;
-      $("mIsoSub").textContent = `${st.ANTIGEM_RSS_MB || 0} MB · UI ${st.ANTIGEM_UI_PID && st.ANTIGEM_UI_PID !== "0" ? "#" + st.ANTIGEM_UI_PID : "--"}`;
+      $("mIsoSub").textContent = `RAM ${fmtMb(Number(st.ANTIGEM_RSS_MB || 0))}\nSwap ${fmtMb(Number(st.ANTIGEM_SWAP_MB || 0))}`;
 
       const avGb = (Number(st.MEM_AVAIL_MB || 0) / 1024).toFixed(1);
       const totGb = (Number(st.MEM_TOTAL_MB || 0) / 1024).toFixed(1);
       const swGb = (Number(st.SWAP_USED_MB || 0) / 1024).toFixed(1);
-      $("mRamVal").textContent = `${avGb}/${totGb}G`;
-      $("mRamSub").textContent = `Swap ${swGb} GB`;
+      $("mRamVal").textContent = `${avGb} GB`;
+      $("mRamSub").textContent = `/ ${totGb} GB\nSwap ${swGb} GB`;
 
       const gCnt = Number(st.GRADLE_CNT || 0);
-      const gMb = Number(st.GRADLE_RSS_MB || 0);
-      $("reapSub").textContent = `${gCnt} daemon · ${gMb} MB`;
+      $("reapSub").textContent = `${gCnt} daemon · ${fmtMb(Number(st.GRADLE_MB || 0))}`;
 
-      $("effBadge").textContent = st.EFFECTIVE_PROFILE || st.PROFILE || "balanced";
+      $("effBadge").textContent = t(active ? { cool: "pCool", smooth_build: "pFast" }[st.PROFILE] || "pBal" : "pStock");
       document.querySelectorAll(".prof-card").forEach(btn => {
         btn.classList.toggle("active", btn.getAttribute("data-profile") === st.PROFILE);
       });
 
-      $("swTherm").checked = st.THERMAL_GUARD === "1";
-      $("swQuota").checked = st.QUOTA_ENABLE === "1";
-      $("swIo").checked = st.IO_ISOLATE === "1";
-      $("swProtectUi").checked = st.PROTECT_UI === "1";
+      $("swBoost").checked = st.UI_BOOST === "1";
+      $("boostLast").textContent = !active || st.UI_BOOST !== "1" ? "" : st.BOOST_LAST ? `${t("boostLast")} ${st.BOOST_LAST}` : t("boostNever");
+      [["swQuota", "descQuota", "tQuotaDesc", st.QUOTA_SUPPORTED, st.QUOTA_ENABLE], ["swIo", "descIo", "tIoDesc", st.IO_SUPPORTED, st.IO_ISOLATE]].forEach(([sw, desc, key, supported, on]) => {
+        $(sw).disabled = supported !== "1";
+        $(sw).checked = supported === "1" && on === "1";
+        $(desc).textContent = t(supported === "1" ? key : "unsupported");
+      });
       $("swOom").checked = st.OOM_GUARD === "1";
       $("swAutoReap").checked = st.AUTO_REAP_GRADLE === "1";
 
@@ -1532,27 +1499,15 @@
       $("rngUclamp").value = cu;
       $("valUclamp").textContent = cu >= 25 ? `${cu}%` : t("autoLbl");
 
-      const tb = Number(st.THERM_BATT_C || 40);
-      $("rngBatt").value = tb;
-      $("valBatt").textContent = `${tb}°C`;
-
-      const ts = Number(st.THERM_SKIN_C || 45);
-      $("rngSkin").value = ts;
-      $("valSkin").textContent = `${ts}°C`;
-
-      const tc = Number(st.THERM_CPU_C || 76);
-      $("rngCpu").value = tc;
-      $("valCpu").textContent = `${tc}°C`;
-
       renderCpuGrid(st);
 
       const caps = [
         ["cpuset", st.CGROUP_CPUSET_OK === "1"],
         ["cpuctl", st.CGROUP_CPUCTL_OK === "1"],
-        ["uclamp", st.CGROUP_UCLAMP_OK === "1"],
-        ["quota",  st.CGROUP_QUOTA_OK === "1"],
-        ["blkio",  st.CGROUP_BLKIO_OK === "1"]
+        ["uclamp", st.CGROUP_UCLAMP_OK === "1"]
       ];
+      if (st.QUOTA_SUPPORTED === "1") caps.push(["quota", st.CGROUP_QUOTA_OK === "1"]);
+      if (st.IO_SUPPORTED === "1") caps.push(["blkio", st.CGROUP_BLKIO_OK === "1"]);
       $("capPills").innerHTML = caps.map(([name, ok]) =>
         `<span class="cap-pill ${ok ? "ok" : ""}">${ok ? "✓" : "·"} ${name}</span>`
       ).join("");
@@ -1566,15 +1521,10 @@
         return;
       }
       // Sắp xếp: UI trước, rồi Core, rồi Heavy theo RSS giảm dần
-      // Format v1.1.0: PID|TIER|COMM|RSS_MB|NICE|CPUS_ALLOWED|CG_CPUSET|CG_CPU|ISOLATED
+      // PID|TIER|COMM|RSS_MB|NICE|CPUS|CPUSET|CPU|ISOLATED|SWAP_MB
       const rows = lines.map(l => {
-        const parts = l.split("|");
-        if (parts.length >= 9) {
-          const [pid, tier, comm, rss, nice, cpus, cgCs, cgCp, iso] = parts;
-          return { pid, tier, comm, rss: Number(rss || 0), nice, cpus, cgCs, cgCp, iso };
-        }
-        const [pid, tier, comm, rss, cpus, cgCs, cgCp, iso] = parts;
-        return { pid, tier, comm, rss: Number(rss || 0), nice: "0", cpus, cgCs, cgCp, iso };
+        const [pid, tier, comm, rss, nice, cpus, cgCs, cgCp, iso, swap] = l.split("|").map(esc);
+        return { pid, tier, comm, rss: Number(rss || 0), nice, cpus, cgCs, cgCp, iso, swap: Number(swap || 0) };
       }).sort((a, b) => {
         const rank = x => x.tier === "9" ? 0 : x.tier === "1" ? 1 : 2;
         return rank(a) - rank(b) || b.rss - a.rss;
@@ -1597,7 +1547,7 @@
               <div class="proc-cg">cpuset:${r.cgCs} · cpu:${r.cgCp}</div>
             </div>
             <div class="proc-right">
-              <div class="proc-rss">${r.rss} MB</div>
+              <div class="proc-rss">${fmtMb(r.rss)}${r.swap >= 50 ? ` + ${fmtMb(r.swap)} swap` : ""}</div>
               <div class="proc-cpus">CPU ${r.cpus}</div>
             </div>
           </div>
@@ -1610,28 +1560,31 @@
       $("demoBanner").classList.add("show");
       renderStatus({
         MOD_VER, DAEMON_RUNNING: "1", DAEMON_PID: "4821", ENABLED: "1",
-        PROFILE: "balanced", EFFECTIVE_PROFILE: "balanced", THERMAL_STATE: "normal",
+        PROFILE: "balanced", UI_BOOST: "1", BOOST_LAST: "17:24",
         DEVICE: "vivo V2352A", SOC: "SM8635 (8s Gen 3)", NCPU: "8",
-        BG_CPUS: "0-5", HEAVY_CPUS: "0-4", UI_RESERVED_CPUS: "6-7",
-        BG_UCLAMP: "68", HEAVY_UCLAMP: "52", BG_NICE: "6", HEAVY_NICE: "12",
+        BG_CPUS: "0-6", HEAVY_CPUS: "0-4", UI_RESERVED_CPUS: "7", HEAVY_UCLAMP: "52",
         CGROUP_CPUSET_OK: "1", CGROUP_CPUCTL_OK: "1", CGROUP_UCLAMP_OK: "1",
-        CGROUP_QUOTA_OK: "1", CGROUP_BLKIO_OK: "1",
+        QUOTA_SUPPORTED: "0", IO_SUPPORTED: "0",
         TEMP_BATT_10: "364", TEMP_SKIN_C: "39", TEMP_CPU_C: "46",
         MEM_TOTAL_MB: "11400", MEM_AVAIL_MB: "3920", SWAP_USED_MB: "5120",
         ANTIGEM_UI_PID: "13516", ANTIGEM_CHROOT_TOTAL: "7", ANTIGEM_ISOLATED_CNT: "7",
-        ANTIGEM_RSS_MB: "412", GRADLE_CNT: "1", GRADLE_RSS_MB: "68",
+        ANTIGEM_RSS_MB: "412", ANTIGEM_SWAP_MB: "5330", GRADLE_CNT: "1", GRADLE_MB: "4827",
         CPU_FREQ_LIST: "0:1516/2016,1:1344/2016,2:1612/2016,3:1881/2803,4:1881/2803,5:1651/2803,6:960/2803,7:768/3014",
-        THERMAL_GUARD: "1", THERM_BATT_C: "40", THERM_SKIN_C: "45", THERM_CPU_C: "76", CUSTOM_UCLAMP: "0",
-        QUOTA_ENABLE: "1", IO_ISOLATE: "1", PROTECT_UI: "1", OOM_GUARD: "1", AUTO_REAP_GRADLE: "0"
+        CUSTOM_UCLAMP: "0", QUOTA_ENABLE: "1", IO_ISOLATE: "1", OOM_GUARD: "1", AUTO_REAP_GRADLE: "0"
       });
       renderProcs([
-        "13516|9|ai.antigem|280|-10|3-7|/top-app|/top-app|9",
-        "733|1|agy|196|6|0-5|/antigem_bg|/antigem_bg|1",
-        "685|1|opencode|98|6|0-5|/antigem_bg|/antigem_bg|1",
-        "542|1|agy_ide_bridge|22|6|0-5|/antigem_bg|/antigem_bg|1",
-        "12487|2|java|68|12|0-4|/antigem_heavy|/antigem_heavy|1"
+        "13516|9|ai.antigem|280|-10|0-7|/top-app|/top-app|9|62",
+        "733|1|agy|196|0|0-6|/antigem_bg|/antigem_bg|1|80",
+        "685|1|opencode|98|0|0-6|/antigem_bg|/antigem_bg|1|190",
+        "542|1|agy_ide_bridge|22|0|0-6|/antigem_bg|/antigem_bg|1|12",
+        "12487|2|java|20|0|0-4|/antigem_heavy|/antigem_heavy|1|4807"
       ].join("\n"));
-      $("logBox").textContent = "[17:25:01] daemon started (pid=4821, ver=1.1.0, renice=delta)\n[17:25:02] apply profile=balanced therm=normal cpus=0-5/0-4 uclamp=68/52 nice=6/12 core=4 heavy=3 moved=7";
+      $("logBox").textContent = [
+        `[17:20:01] daemon khởi động (pid=4821, ver=${MOD_VER})`,
+        "[17:20:01] chế độ balanced: điều khiển dùng nhân 0-6, lệnh nặng dùng nhân 0-4 và tối đa 52% xung",
+        "[17:20:01] đưa 7 tiến trình vào nhóm (tổng 7)",
+        "[17:24:10] AntiGem lên màn hình: bật tăng tốc (GPU ngủ sau 80 -> 300 ms)"
+      ].join("\n");
     }
 
     async function refreshAll(silent) {
@@ -1677,7 +1630,6 @@
       if (isDemo) {
         if (lastState) {
           lastState[key] = String(val);
-          if (key === "PROFILE") lastState.EFFECTIVE_PROFILE = String(val);
           renderStatus(lastState);
         }
         showToast(t("toastSaved"));
@@ -1685,8 +1637,9 @@
       }
       writeChain = writeChain.then(async () => {
         try {
-          await runEngine(`set ${key} ${val}`, 20000, true);
-          showToast(t("toastSaved"));
+          const res = await runEngine(`set ${key} ${val}`, 20000, true);
+          const err = parseKV(res.stdout).ERR;
+          showToast(err ? "ERR: " + err : t("toastSaved"));
           await refreshAll(true);
         } catch (e) {
           showToast("ERR: " + (e && e.message ? e.message : e));
@@ -1711,10 +1664,9 @@
     $("btnReloadProcs").onclick = () => refreshAll(false);
 
     $("swEnabled").onchange = e => setSetting("ENABLED", e.target.checked ? "1" : "0");
-    $("swTherm").onchange = e => setSetting("THERMAL_GUARD", e.target.checked ? "1" : "0");
+    $("swBoost").onchange = e => setSetting("UI_BOOST", e.target.checked ? "1" : "0");
     $("swQuota").onchange = e => setSetting("QUOTA_ENABLE", e.target.checked ? "1" : "0");
     $("swIo").onchange = e => setSetting("IO_ISOLATE", e.target.checked ? "1" : "0");
-    $("swProtectUi").onchange = e => setSetting("PROTECT_UI", e.target.checked ? "1" : "0");
     $("swOom").onchange = e => setSetting("OOM_GUARD", e.target.checked ? "1" : "0");
     $("swAutoReap").onchange = e => setSetting("AUTO_REAP_GRADLE", e.target.checked ? "1" : "0");
 
@@ -1733,15 +1685,6 @@
       setSetting("CUSTOM_UCLAMP", String(v));
     };
 
-    $("rngBatt").oninput = e => { $("valBatt").textContent = `${e.target.value}°C`; };
-    $("rngBatt").onchange = e => setSetting("THERM_BATT_C", e.target.value);
-
-    $("rngSkin").oninput = e => { $("valSkin").textContent = `${e.target.value}°C`; };
-    $("rngSkin").onchange = e => setSetting("THERM_SKIN_C", e.target.value);
-
-    $("rngCpu").oninput = e => { $("valCpu").textContent = `${e.target.value}°C`; };
-    $("rngCpu").onchange = e => setSetting("THERM_CPU_C", e.target.value);
-
     $("btnApply").onclick = async () => {
       if (isDemo) { showToast(t("toastApplied")); return; }
       try {
@@ -1752,13 +1695,15 @@
     };
 
     $("btnReap").onclick = async () => {
-      if (isDemo) { showToast("Đã dọn 1 daemon (~68 MB)"); return; }
+      if (isDemo) { showToast("Đã dừng 1 daemon · Trả lại ~4.7 GB"); return; }
       try {
-        const res = await runEngine("reap_daemons --drop-cache", 20000, true);
+        const res = await runEngine("reap_daemons", 20000, true);
         const kv = parseKV(res.stdout);
+        const freed = fmtMb(Number(kv.FREED_MB || 0));
+        const busy = Number(kv.BUSY || 0);
         showToast(curLang === "vi"
-          ? `Đã dừng ${kv.KILLED || 0} daemon · Giải phóng ~${kv.FREED_MB || 0} MB`
-          : `Stopped ${kv.KILLED || 0} daemon(s) · Freed ~${kv.FREED_MB || 0} MB`);
+          ? (busy ? `Đang build nên giữ lại ${busy} daemon` : `Đã dừng ${kv.KILLED || 0} daemon · Trả lại ~${freed}`)
+          : (busy ? `Build running, kept ${busy} daemon(s)` : `Stopped ${kv.KILLED || 0} daemon(s) · Freed ~${freed}`));
         await refreshAll(true);
       } catch (e) { showToast("ERR: " + e.message); }
     };

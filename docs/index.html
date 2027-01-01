@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>AntiGem Smooth &amp; Cool Guard · @huyzxr</title>
-  <meta name="description" content="Module SukiSU Nova / KernelSU / APatch / Magisk chống lag và hạ nhiệt khi chạy AntiGem Linux Chroot trên Android." />
+  <title>AntiGem Smooth · @huyzxr</title>
+  <meta name="description" content="Module SukiSU Nova / KernelSU / APatch / Magisk giữ AntiGem mượt khi chạy lệnh, build và khi AI trả lời." />
   <style>
     :root {
       color-scheme: dark;
@@ -328,31 +328,31 @@
   <div class="wrap">
     <nav class="nav">
       <div class="nav-brand">
-        <span class="nav-logo">❄</span>
-        <span>AntiGem Smooth &amp; Cool</span>
+        <span class="nav-logo">⚡</span>
+        <span>AntiGem Smooth</span>
       </div>
       <div class="nav-links">
         <a class="pill-link" href="webui-preview.html">Demo WebUI Full</a>
         <a class="pill-link" href="https://github.com/huyzxr/AntiGem-Smooth" target="_blank" rel="noopener">GitHub</a>
-        <a id="navDl" class="pill-link primary" href="https://github.com/huyzxr/AntiGem-Smooth/releases/latest" target="_blank" rel="noopener">Tải v1.2.0</a>
+        <a id="navDl" class="pill-link primary" href="https://github.com/huyzxr/AntiGem-Smooth/releases/latest" target="_blank" rel="noopener">Tải v1.4.0</a>
       </div>
     </nav>
 
     <section class="hero">
       <div>
         <div class="badges">
-          <span id="verBadge" class="badge">v1.2.0</span>
+          <span id="verBadge" class="badge">v1.4.0</span>
           <span class="badge green">3-Tier Cgroup Isolation</span>
           <span class="badge purple">SukiSU Nova · KSU · Magisk</span>
         </div>
-        <h1>Hết giật lag &amp; hạ nhiệt khi chạy AntiGem</h1>
+        <h1>Giữ AntiGem mượt khi chạy lệnh và khi AI trả lời</h1>
         <p class="lead">
-          Tách toàn bộ Linux chroot của AntiGem khỏi <code>top-app</code> và nhân <strong>Prime</strong>, đặt trần <code>uclamp.max</code>, cô lập <code>blkio/background</code> &amp; <code>nice</code> chính xác, kèm <strong>Bảo vệ nhiệt tự động</strong> và <strong>WebUI iOS Liquid Glass</strong>.
+          Xếp lệnh nặng vào nhóm CPU riêng để không tranh với màn hình, <strong>tăng tốc phần vẽ</strong> khi AntiGem đang mở, kèm <strong>WebUI iOS Liquid Glass</strong>.
         </p>
 
         <div class="cta-row">
-          <a id="heroDl" class="btn btn-dl" href="https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.2.0/AntiGem_Smooth_v1.2.0_huyzxr.zip">
-            ⬇ Tải Module (.zip) v1.2.0
+          <a id="heroDl" class="btn btn-dl" href="https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.4.0/AntiGem_Smooth_v1.4.0_huyzxr.zip">
+            ⬇ Tải Module (.zip) v1.4.0
           </a>
           <a class="btn btn-gh" href="https://github.com/huyzxr/AntiGem-Smooth" target="_blank" rel="noopener">
             ★ Xem trên GitHub <span id="starCount"></span>
@@ -385,12 +385,12 @@
         <p>Tự nhận diện kiến trúc nhân Little / Mid / Prime trên mọi máy Android. Chừa trống nhân nhanh nhất riêng cho <code>SurfaceFlinger</code>, <code>SystemUI</code> và <code>ai.antigem</code>.</p>
       </div>
       <div class="fcard">
-        <h3>❄ Trần xung uclamp.max + Thermal Guard</h3>
-        <p>Tắt WALT boost trên chroot để chấm dứt tình trạng 4 nhân Big vọt 2.8 GHz. Tự hạ cấp CPU khi Pin/Vỏ/CPU vượt ngưỡng nóng (có hysteresis).</p>
+        <h3>✨ Tăng tốc màn hình khi dùng AntiGem</h3>
+        <p>Giữ GPU không ngủ giữa hai lần chữ hiện ra và cho phần vẽ chạy nhanh hơn. Đo trong app thật trên vivo V2352A: khung hình trễ từ 21–75% xuống 0%. Rời AntiGem là trả lại như cũ.</p>
       </div>
       <div class="fcard">
-        <h3>⚡ Cách ly I/O &amp; Đặt nice chuẩn</h3>
-        <p>Đẩy <code>git</code>, <code>rg</code>, <code>gradle</code>, <code>node</code> xuống <code>blkio/background</code> + <code>ionice idle</code>, tự nhận diện Toybox vs BusyBox <code>renice</code>.</p>
+        <h3>🪶 Dịch vụ nền rất nhẹ</h3>
+        <p>Chỉ xem tiến trình mới thay vì quét lại cả máy mỗi vòng: 1–3% một nhân nhỏ trên vivo V2352A (bản 1.2.0: 58–72%).</p>
       </div>
       <div class="fcard">
         <h3>🧹 Dọn Gradle treo + Cập nhật OTA</h3>

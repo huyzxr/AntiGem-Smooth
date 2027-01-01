@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="AntiGem Smooth & Cool Guard v1.2.0 Banner" width="100%" />
+  <img src="assets/banner.svg" alt="AntiGem Smooth v1.4.0 Banner" width="100%" />
 
   <br/><br/>
 
@@ -16,7 +16,7 @@
   <br/>
 
   **[🌐 Trang Giới Thiệu & Demo WebUI Trực Tiếp](https://huyzxr.github.io/AntiGem-Smooth/)** ·
-  **[⬇️ Tải Module (.zip) v1.2.0](https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.2.0/AntiGem_Smooth_v1.2.0_huyzxr.zip)** ·
+  **[⬇️ Tải Module (.zip) v1.4.0](https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.4.0/AntiGem_Smooth_v1.4.0_huyzxr.zip)** ·
   **[📜 Changelog](CHANGELOG.md)**
 
 </div>
@@ -25,13 +25,13 @@
 
 ## Giới thiệu
 
-**AntiGem Smooth & Cool Guard** là module root systemless dành cho **SukiSU Nova / SukiSU Ultra / KernelSU / KernelSU Next / APatch / Magisk**, thiết kế chuyên biệt để **giảm giật lag giao diện và hạ nhiệt độ máy** mỗi khi chạy **AntiGem** (Ubuntu Linux chroot, `agy`, `claude`, `opencode`, `codex`, `Gradle`, `Node.js`, `Python`, `Git`…) trên điện thoại Android.
+**AntiGem Smooth** là module root systemless dành cho **SukiSU Nova / SukiSU Ultra / KernelSU / KernelSU Next / APatch / Magisk**, thiết kế chuyên biệt để **giữ AntiGem mượt lúc chạy lệnh, build và khi AI đang trả lời**, dành cho **AntiGem** (Ubuntu Linux chroot, `agy`, `claude`, `opencode`, `codex`, `Gradle`, `Node.js`, `Python`, `Git`…) trên điện thoại Android.
 
-Module đi kèm **WebUI phong cách iOS Liquid Glass (Auto / Light / Dark, Tiếng Việt / English)** cho phép đổi chế độ tức thì không cần khởi động lại máy, giám sát sơ đồ nhân CPU, nhiệt độ và danh sách tiến trình AntiGem theo thời gian thực.
+Module đi kèm **WebUI phong cách iOS Liquid Glass (Auto / Light / Dark, Tiếng Việt / English)** cho phép đổi chế độ tức thì không cần khởi động lại máy, xem sơ đồ nhân CPU, nhiệt độ và danh sách tiến trình AntiGem theo thời gian thực.
 
 ---
 
-## Vì sao chạy AntiGem gây lag & nóng máy bất thường?
+## Vì sao dùng AntiGem bị lag?
 
 Trên Android, mọi tiến trình Linux chroot do AntiGem khởi chạy mặc định kế thừa thẳng **cgroup của ứng dụng tiền cảnh (`top-app`)** — kể cả khi bạn đã chuyển sang app khác:
 
@@ -39,8 +39,10 @@ Trên Android, mọi tiến trình Linux chroot do AntiGem khởi chạy mặc �
 | :--- | :--- |
 | **`cpuset:/top-app` (`cpu0–7`)** | Chroot chạy tràn lên cả nhân **Prime (Cortex-X4)** và toàn bộ nhân **Big**, tranh CPU trực tiếp với `SurfaceFlinger`, `SystemUI`, `Launcher` và app `ai.antigem`. |
 | **`cpu:/top-app` (WALT / `uclamp` boost)** | Mọi lệnh shell/CLI ngắn đều kích xung nhân Big/Prime lên kịch trần (`2.8–3.0 GHz`) → nóng máy nhanh → dính thermal throttling bóp xung toàn hệ thống. |
-| **`blkio:/top` + `nice 0`** | `rg`, `git`, `npm`, `gradle`, `aapt2`, `zip` tranh hàng đợi đọc/ghi UFS ngang hàng với giao diện Android → khựng cảm ứng & bàn phím. |
+| **Lệnh nặng chạy nhiều tiến trình cùng lúc** | Build, `rg`, `git`, `npm`, `gradle` chia đều CPU với luồng vẽ màn hình → mất khung hình. |
 | **`GradleDaemon` treo nền** | Giữ heap `2–3 GB`, gây áp lực nén/xả zRAM (`kswapd0`) và ngốn CPU âm ỉ. |
+| **GPU ngủ giữa hai lần chữ hiện ra** | Chữ của AI ra khoảng 10 lần mỗi giây, còn GPU ngủ sau `80 ms` không có việc và mất `10–17 ms` để thức dậy → gần như lần nào cũng trễ khung hình. |
+| **Luồng vẽ của AntiGem chạy ở xung thấp** | Mỗi lần chỉ có chút việc nên Android không tăng xung → vẽ chậm đúng lúc cần nhanh. |
 
 ---
 
@@ -51,13 +53,14 @@ Trên Android, mọi tiến trình Linux chroot do AntiGem khởi chạy mặc �
 </div>
 
 1. **Tầng 0 — Bảo vệ tuyệt đối giao diện Android (`ai.antigem`, `SurfaceFlinger`, `SystemUI`, `Launcher`)**:
-   - Giữ nguyên `top-app` và **dành riêng nhân Prime + nhân Big** (`cpu6–7` ở chế độ *Cân bằng*, `cpu5–7` ở *Siêu mát*) để giao diện luôn mượt 120Hz.
+   - Giữ nguyên `top-app`, **nhân Prime không bao giờ bị tiến trình Linux của AntiGem dùng**, và lệnh nặng không được dùng ít nhất 2 nhân mạnh nhất.
+   - Khi AntiGem ở trên màn hình thì phần vẽ được tăng tốc thêm (xem bên dưới).
 2. **Tầng 1 — Core Chroot (`antigem_bg`)**:
    - Áp dụng cho `agy_ide_bridge`, `agy`, `claude`, `opencode`, `codex`, `su`.
-   - Tắt `uclamp.min` boost, tách khỏi nhân Prime, giữ `nice +6` chính xác để luồng phản hồi chat vẫn mượt mà không làm nóng máy.
-3. **Tầng 2 — Heavy Workers (`antigem_heavy` + `blkio/background`)**:
+   - Chữ của AI đi qua đây để lên màn hình mà lại dùng rất ít CPU, nên chế độ nào cũng chạy thoáng (`cpu0–6`, không giới hạn xung).
+3. **Tầng 2 — Heavy Workers (`antigem_heavy`)**:
    - Áp dụng cho `java`/`GradleDaemon`, `javac`, `kotlinc`, `node`, `python`, `clang`, `cargo`, `aapt2`, `d8`, `rg`, `git`, `zip`, `bash`…
-   - Giới hạn nhân hẹp hơn, đặt trần `uclamp.max`, giới hạn băng thông `CFS Quota`, `nice +12`, `ionice idle` và `blkio/background`. Nhờ cơ chế kế thừa cgroup của Linux, **mọi lệnh con đều được cách ly ngay từ lúc `fork()`**.
+   - Giới hạn nhân hẹp hơn, đặt trần `uclamp.max` và phần chia CPU (`cpu.shares`) thấp hơn nhiều so với giao diện. Nhờ cơ chế kế thừa cgroup của Linux, **mọi lệnh con nằm trong nhóm của module ngay từ lúc `fork()`**, rồi được chuyển sang nhóm nặng trong vòng vài giây.
 
 ---
 
@@ -65,15 +68,50 @@ Trên Android, mọi tiến trình Linux chroot do AntiGem khởi chạy mặc �
 
 | Thông số *(ví dụ máy 8 nhân 3+4+1)* | Siêu mát (`cool`) | Cân bằng (`balanced`) *(Mặc định)* | Build mượt (`smooth_build`) | Mặc định gốc (`stock`) |
 | :--- | :---: | :---: | :---: | :---: |
-| **Nhân dành riêng cho UI Android** | `CPU 5–7` *(2 Big + Prime)* | `CPU 6–7` *(1 Big + Prime)* | `CPU 7` *(Prime)* | Không tách |
-| **CPU cho Core Chroot (`antigem_bg`)** | `CPU 0–4` | `CPU 0–5` | `CPU 0–6` | `CPU 0–7` |
-| **CPU cho Heavy Workers (`antigem_heavy`)** | `CPU 0–3` | `CPU 0–4` | `CPU 0–5` | `CPU 0–7` |
-| **Trần xung `uclamp.max` (Core / Heavy)** | `50% / 38%` | `68% / 52%` | `84% / 70%` | `100%` |
-| **Băng thông CPU (`CFS Quota`)** | `260% / 180%` | `380% / 260%` | `540% / 400%` | Không giới hạn |
-| **Độ ưu tiên `nice` chính xác** | `+8 / +14` | `+6 / +12` | `+4 / +10` | `0` |
-| **Cách ly I/O (`blkio` + `ionice`)** | Nền (`idle`) | Nền (`idle`) | Nền (`idle`) | Mặc định |
+| **Thời gian build so với không có module** | khoảng `3,3` lần | khoảng `2,2` lần | khoảng `1,5` lần | `1` |
+| **CPU cho lệnh nặng (`antigem_heavy`)** | `CPU 0–3` | `CPU 0–4` | `CPU 0–5` | `CPU 0–7` |
+| **Trần xung của lệnh nặng (`uclamp.max`)** | `38%` | `52%` | `70%` | `100%` |
+| **Nhân không có lệnh nặng** | `CPU 4–7` | `CPU 5–7` | `CPU 6–7` | Không có |
+| **CPU cho cầu nối và agent (`antigem_bg`)** | `CPU 0–6` | `CPU 0–6` | `CPU 0–6` | `CPU 0–7` |
+| **Băng thông CPU của lệnh nặng (`CFS Quota`)** ¹ | `180%` | `260%` | `400%` | Không giới hạn |
+| **Cách ly I/O (`blkio`)** ² | Nền | Nền | Nền | Mặc định |
 
-> Module **tự nhận diện kiến trúc nhân CPU (Little / Mid / Prime)** trên mọi máy Android (Snapdragon, Dimensity, Exynos, Tensor…) và kích hoạt **Bảo vệ nhiệt tự động (Thermal Guard)** có hysteresis khi Pin ≥ `40°C`, Vỏ ≥ `45°C` hoặc CPU ≥ `76°C`.
+¹ Chỉ có tác dụng nếu kernel bật `CONFIG_CFS_BANDWIDTH`. ² Chỉ có tác dụng nếu kernel dùng bộ lập lịch I/O BFQ. WebUI tự tắt mục mà máy không hỗ trợ (vivo V2352A không hỗ trợ cả hai).
+
+> Ba chế độ đầu giữ màn hình mượt như nhau trong các lần đo; khác nhau ở thời gian build và độ nóng của máy. Module **tự nhận diện các nhân CPU** trên mọi máy Android (Snapdragon, Dimensity, Exynos, Tensor…).
+
+---
+
+## Tăng tốc màn hình khi dùng AntiGem
+
+Có công tắc riêng trên WebUI, mặc định bật. Dịch vụ nền tự nhận ra AntiGem đang ở trên màn hình (trong khoảng 3 giây) rồi:
+
+1. **Giữ GPU không ngủ giữa hai lần chữ hiện ra**: thời gian chờ trước khi GPU ngủ tăng từ `80` lên `300 ms` (máy dùng GPU Adreno).
+2. **Cho luồng vẽ của AntiGem một mức xung tối thiểu** (`uclamp.min` 512/1024 cho luồng chính và các `RenderThread`). Chỉ có tác dụng trong lúc đang vẽ.
+
+Rời AntiGem, tắt công tắc, chọn *Mặc định gốc* hoặc gỡ module thì cả hai được trả về như cũ. Dòng tiêu thụ của pin khi bật cao hơn khoảng 0–30 mA trên mức 380 mA, bằng cỡ sai số đo.
+
+---
+
+## Đo thực tế (vivo V2352A, 8 nhân)
+
+**Trong app AntiGem thật** (màn hình 144 Hz, lúc đang chạy lệnh và chữ đang ra, bật tắt xen kẽ nhiều vòng):
+
+| | Tăng tốc tắt | Tăng tốc bật |
+| :--- | :---: | :---: |
+| Khung hình trễ | 21–75% | 0% |
+| 95% khung hình xong trong | 19–30 ms | 9–10 ms |
+| Khung hình trễ, có lệnh nặng chạy kèm | 18% | 0% |
+| 95% khung hình xong trong, có lệnh nặng chạy kèm | 13,4 ms | 5,5 ms |
+
+**Chương trình giả lập app vẽ 120 khung hình/giây**, chạy cùng một tải giống build APK (tính toán, bộ nhớ, đọc ghi, mở nhiều tiến trình con):
+
+| | Không có module | Có module |
+| :--- | :---: | :---: |
+| Khung hình hiện được mỗi giây | 54–65 | 117–120 |
+| Khung hình bị mất | 46–55% | 0–2% |
+
+Đổi lại, **lệnh nặng chạy chậm hơn** vì phải nhường CPU (xem bảng chế độ). Nếu cần build nhanh nhất và không dùng máy, chọn *Mặc định gốc*.
 
 ---
 
@@ -81,16 +119,16 @@ Trên Android, mọi tiến trình Linux chroot do AntiGem khởi chạy mặc �
 
 - **Tương thích rộng**: Hỗ trợ **SukiSU Nova**, SukiSU Ultra, KernelSU, KernelSU Next, APatch và Magisk (systemless với `skip_mount`).
 - **Tối ưu riêng cho SukiSU Nova WebUI**: Cơ chế tự gửi lại `readEngine()` chống rơi lệnh lúc mở trang, mở được WebUI ngay cả trước khi khởi động lại (`/data/adb/modules_update/`), gom `bundle` 1 lượt phản hồi cực nhanh.
-- **Đặt `nice` chính xác 100%**: Tự kiểm nghiệm `toybox renice` (cộng dồn) vs `busybox renice` (tuyệt đối) nên không bao giờ bị ép nhầm xuống `nice=19` và khôi phục đúng `nice=0` khi tắt.
-- **Dọn `GradleDaemon` treo 1 chạm**: Nút bấm ngay trên WebUI (kèm tùy chọn tự dọn khi RAM khả dụng < 25%) giúp giải phóng nhanh RAM/zRAM.
-- **Daemon siêu nhẹ tự cách ly**: Chính tiến trình giám sát tự đưa mình vào `background` cgroup (`nice +15`, `ionice idle`), ngủ thích ứng `3s / 8s / 12s` theo trạng thái màn hình và hoạt động của AntiGem.
+- **Dọn Gradle rảnh 1 chạm**: Hiện đúng dung lượng daemon đang giữ (RAM + swap), chỉ dừng daemon rảnh và không đụng bản build đang chạy. Có thể bật tự dọn sau 10 phút không build.
+- **Daemon nhẹ**: phần lặp lại chỉ dùng lệnh có sẵn của shell, chạy trong nhóm `background` và nghỉ lâu hơn khi tắt màn hình. Mức dùng CPU đo được trên V2352A: 1–3% một nhân nhỏ, so với 58–72% ở bản 1.2.0.
+- **Nhiệt độ chỉ để xem**: từ bản 1.4.0 module không còn tự giới hạn theo nhiệt. Việc chống quá nhiệt do hệ thống của máy lo.
 - **Cập nhật OTA tự động (`updateJson`)** & **gỡ cài đặt sạch 100%** (tự dừng daemon, trả tiến trình về mặc định gốc và xóa toàn bộ cgroup tạm).
 
 ---
 
 ## Cài đặt
 
-1. Tải bản phát hành mới nhất tại **[GitHub Releases](https://github.com/huyzxr/AntiGem-Smooth/releases/latest)** (`AntiGem_Smooth_v1.2.0_huyzxr.zip`).
+1. Tải bản phát hành mới nhất tại **[GitHub Releases](https://github.com/huyzxr/AntiGem-Smooth/releases/latest)** (`AntiGem_Smooth_v1.4.0_huyzxr.zip`).
 2. Mở **SukiSU Nova / KernelSU / APatch / Magisk Manager** → **Modules** → **Install from storage** → chọn file `.zip`.
 3. **Khởi động lại máy** (hoặc bấm nút **Action** / mở **WebUI** để kích hoạt và tinh chỉnh ngay).
 

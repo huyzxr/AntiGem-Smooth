@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# uninstall.sh — Gỡ sạch AntiGem Smooth & Cool Guard và trả tiến trình về mặc định (@huyzxr)
+# uninstall.sh — Gỡ sạch AntiGem Smooth và trả tiến trình về mặc định (@huyzxr)
 
 MODDIR="${0%/*}"
 ENGINE="$MODDIR/bin/antigemsmooth.sh"

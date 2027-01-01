@@ -1,145 +1,105 @@
 #!/system/bin/sh
 # ==============================================================================
-# antigemsmooth.sh — Core Engine & Daemon for AntiGem Smooth & Cool Guard
-# Author: @huyzxr
-# Supports: SukiSU Nova / SukiSU Ultra / KernelSU / KernelSU Next / APatch / Magisk
-# Strict POSIX sh / Android mksh / BusyBox ash compatible
+# antigemsmooth.sh — Bộ máy & daemon của AntiGem Smooth (@huyzxr)
+# Chạy trên SukiSU Nova / KernelSU / APatch / Magisk, với mksh, BusyBox ash hoặc dash.
+#
+# Tiến trình Linux của AntiGem sinh ra trong nhóm top-app nên tranh CPU với app trên màn hình.
+# Daemon đưa tiến trình gốc của phiên AntiGem vào nhóm riêng MỘT lần; mọi lệnh sinh ra sau đó
+# tự nằm trong nhóm ấy, nên mỗi vòng chỉ cần xem tiến trình mới.
+# Khi AntiGem ở trên màn hình, daemon còn tăng tốc phần vẽ của app (xem "Tăng tốc màn hình").
+# Phần lặp lại chỉ dùng lệnh có sẵn của shell: bản 1.2.0 tạo ~300 tiến trình con mỗi vòng
+# và ăn 60-70% một nhân nhỏ.
 # ==============================================================================
 
-MOD_VER="1.2.0"
-TOPO_VER="2"
-THERM_MAP_VER="2"
+MOD_VER="1.4.0"
+TOPO_VER="3"
+SCAN_SEC=30        # chu kỳ quét toàn máy tìm phiên AntiGem mới
+GPU_SLEEP_MS=300   # GPU chỉ ngủ sau chừng này mili giây không có việc (mặc định trên V2352A: 80)
+DRAW_MIN=512       # mức CPU tối thiểu cho luồng vẽ của AntiGem (0-1024)
 
 DATA_DIR="/data/adb/antigem_smooth"
 CFG="$DATA_DIR/config.conf"
 PID_FILE="$DATA_DIR/daemon.pid"
 LOG_FILE="$DATA_DIR/antigemsmooth.log"
-THERM_MAP="$DATA_DIR/thermal_map.conf"
 TOPO_CACHE="$DATA_DIR/topology.conf"
 STATE_FILE="$DATA_DIR/runtime_state.conf"
-LOCK_DIR="$DATA_DIR/.apply.lock"
+OLD_NICE_FLAG="$DATA_DIR/undo_old_nice"
+BOOST_FILE="$DATA_DIR/ui_boost"   # "<pid app> <idle_timer gốc>": còn file này là còn thứ phải trả lại
+GPU_TIMER="/sys/class/kgsl/kgsl-3d0/idle_timer"
 
 PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/sbin:/system/bin:/system/xbin:/vendor/bin:$PATH"
 export PATH
 
-mkdir -p "$DATA_DIR" 2>/dev/null
+CFG_KEYS="ENABLED PROFILE UI_BOOST CUSTOM_UCLAMP QUOTA_ENABLE IO_ISOLATE OOM_GUARD AUTO_REAP_GRADLE REAP_IDLE_MIN POLL_SEC LANG_UI"
+STATE_KEYS="BG_CPUS HEAVY_CPUS UI_RESERVED_CPUS HEAVY_UCLAMP BOOST_LAST CGROUP_CPUSET_OK CGROUP_CPUCTL_OK CGROUP_BLKIO_OK CGROUP_UCLAMP_OK CGROUP_QUOTA_OK"
+
+[ -d "$DATA_DIR" ] || mkdir -p "$DATA_DIR"
 
 # ------------------------------------------------------------------------------
-# Logging (xoay vòng tự động để file log không bao giờ phình to)
+# Tiện ích không tạo tiến trình con
 # ------------------------------------------------------------------------------
+# Đọc dòng đầu của 1 file vào $R
+rd() {
+  R=""
+  [ -r "$1" ] && IFS= read -r R < "$1"
+  [ -n "$R" ]
+}
+
+# num <giá trị> <mặc định> <min> <max> -> $N
+num() {
+  case "$1" in ''|*[!0-9]*) N="$2"; return ;; esac
+  N="$1"
+  [ "$N" -lt "$3" ] && N="$3"
+  [ "$N" -gt "$4" ] && N="$4"
+}
+
+now() { rd /proc/uptime; NOW="${R%%.*}"; }
+
+# Tổng tick CPU đã dùng của 1 tiến trình -> $TK
+ticks() {
+  TK=0
+  rd "/proc/$1/stat" || return 1
+  set -- ${R##*) }
+  TK=$((${12} + ${13}))
+}
+
 log_msg() {
-  _ts="$(date '+%H:%M:%S' 2>/dev/null || echo '00:00:00')"
-  if [ -f "$LOG_FILE" ]; then
-    _sz="$(wc -c < "$LOG_FILE" 2>/dev/null || echo 0)"
-    if [ "${_sz:-0}" -gt 40960 ] 2>/dev/null; then
-      tail -n 120 "$LOG_FILE" > "${LOG_FILE}.tmp" 2>/dev/null && mv "${LOG_FILE}.tmp" "$LOG_FILE" 2>/dev/null
-    fi
+  if [ -f "$LOG_FILE" ] && [ "$(wc -c < "$LOG_FILE")" -gt 40960 ]; then
+    tail -n 120 "$LOG_FILE" > "$LOG_FILE.tmp" && mv "$LOG_FILE.tmp" "$LOG_FILE"
   fi
-  printf '[%s] %s\n' "$_ts" "$*" >> "$LOG_FILE" 2>/dev/null
+  echo "[$(date '+%H:%M:%S')] $*" >> "$LOG_FILE"
 }
 
 # ------------------------------------------------------------------------------
-# Khóa đơn giản bằng mkdir (chống xung đột khi WebUI và daemon cùng apply)
-# ------------------------------------------------------------------------------
-acquire_lock() {
-  _tries=0
-  while ! mkdir "$LOCK_DIR" 2>/dev/null; do
-    _tries=$((_tries + 1))
-    # Tự thu hồi khóa treo nếu chủ khóa không còn tồn tại
-    if [ -f "$LOCK_DIR/pid" ]; then
-      _lpid="$(tr -d ' \n\r' < "$LOCK_DIR/pid" 2>/dev/null)"
-      case "$_lpid" in
-        ''|*[!0-9]*) rm -rf "$LOCK_DIR" 2>/dev/null ;;
-        *) [ -d "/proc/$_lpid" ] || rm -rf "$LOCK_DIR" 2>/dev/null ;;
-      esac
-    elif [ "$_tries" -ge 10 ]; then
-      rm -rf "$LOCK_DIR" 2>/dev/null
-    fi
-    [ "$_tries" -ge 25 ] && return 1
-    sleep 1
-  done
-  printf '%s\n' "$$" > "$LOCK_DIR/pid" 2>/dev/null
-  return 0
-}
-
-release_lock() {
-  rm -rf "$LOCK_DIR" 2>/dev/null
-}
-
-# ------------------------------------------------------------------------------
-# Cấu hình mặc định & nạp config.conf
+# Cấu hình
 # ------------------------------------------------------------------------------
 load_config() {
-  ENABLED=1
-  PROFILE="balanced"
-  THERMAL_GUARD=1
-  THERM_BATT_C=40
-  THERM_SKIN_C=45
-  THERM_CPU_C=76
-  CUSTOM_UCLAMP=0
-  QUOTA_ENABLE=1
-  IO_ISOLATE=1
-  OOM_GUARD=1
-  PROTECT_UI=1
-  AUTO_REAP_GRADLE=0
-  REAP_IDLE_MIN=10
-  POLL_SEC=3
-  LANG_UI="auto"
+  ENABLED=1; PROFILE=balanced; UI_BOOST=1
+  CUSTOM_UCLAMP=0; QUOTA_ENABLE=1; IO_ISOLATE=1; OOM_GUARD=1
+  AUTO_REAP_GRADLE=0; REAP_IDLE_MIN=10; POLL_SEC=3; LANG_UI=auto
 
-  [ -f "$CFG" ] || return 0
-  while IFS='=' read -r _k _v; do
-    case "$_k" in
-      ''|'#'*) continue ;;
-    esac
-    _v="$(printf '%s' "$_v" | tr -d '\r\n ')"
-    case "$_k" in
-      ENABLED)          ENABLED="$_v" ;;
-      PROFILE)          PROFILE="$_v" ;;
-      THERMAL_GUARD)    THERMAL_GUARD="$_v" ;;
-      THERM_BATT_C)     THERM_BATT_C="$_v" ;;
-      THERM_SKIN_C)     THERM_SKIN_C="$_v" ;;
-      THERM_CPU_C)      THERM_CPU_C="$_v" ;;
-      CUSTOM_UCLAMP)    CUSTOM_UCLAMP="$_v" ;;
-      QUOTA_ENABLE)     QUOTA_ENABLE="$_v" ;;
-      IO_ISOLATE)       IO_ISOLATE="$_v" ;;
-      OOM_GUARD)        OOM_GUARD="$_v" ;;
-      PROTECT_UI)       PROTECT_UI="$_v" ;;
-      AUTO_REAP_GRADLE) AUTO_REAP_GRADLE="$_v" ;;
-      REAP_IDLE_MIN)    REAP_IDLE_MIN="$_v" ;;
-      POLL_SEC)         POLL_SEC="$_v" ;;
-      LANG_UI)          LANG_UI="$_v" ;;
-    esac
-  done < "$CFG"
+  if [ -f "$CFG" ]; then
+    while IFS='=' read -r _k _v; do
+      case "$_k" in ''|*[!A-Z_]*) continue ;; esac
+      _v="${_v%%[!A-Za-z0-9_]*}"
+      case " $CFG_KEYS " in *" $_k "*) [ -n "$_v" ] && eval "$_k=\$_v" ;; esac
+    done < "$CFG"
+  fi
 
-  case "$PROFILE" in
-    cool|balanced|smooth_build|stock) ;;
-    *) PROFILE="balanced" ;;
-  esac
-  case "$POLL_SEC" in ''|*[!0-9]*) POLL_SEC=3 ;; esac
-  [ "$POLL_SEC" -lt 2 ] && POLL_SEC=2
-  [ "$POLL_SEC" -gt 15 ] && POLL_SEC=15
+  case "$PROFILE" in cool|balanced|smooth_build|stock) ;; *) PROFILE=balanced ;; esac
+  num "$CUSTOM_UCLAMP" 0 0 95;   CUSTOM_UCLAMP="$N"
+  num "$REAP_IDLE_MIN" 10 3 60;  REAP_IDLE_MIN="$N"
+  num "$POLL_SEC" 3 2 15;        POLL_SEC="$N"
 }
 
+is_off() { [ "$ENABLED" != "1" ] || [ "$PROFILE" = "stock" ]; }
+
 save_config() {
-  cat <<EOF > "${CFG}.tmp.$$"
-ENABLED=$ENABLED
-PROFILE=$PROFILE
-THERMAL_GUARD=$THERMAL_GUARD
-THERM_BATT_C=$THERM_BATT_C
-THERM_SKIN_C=$THERM_SKIN_C
-THERM_CPU_C=$THERM_CPU_C
-CUSTOM_UCLAMP=$CUSTOM_UCLAMP
-QUOTA_ENABLE=$QUOTA_ENABLE
-IO_ISOLATE=$IO_ISOLATE
-OOM_GUARD=$OOM_GUARD
-PROTECT_UI=$PROTECT_UI
-AUTO_REAP_GRADLE=$AUTO_REAP_GRADLE
-REAP_IDLE_MIN=$REAP_IDLE_MIN
-POLL_SEC=$POLL_SEC
-LANG_UI=$LANG_UI
-CFG_VER=2
-EOF
-  mv "${CFG}.tmp.$$" "$CFG" 2>/dev/null
+  for _k in $CFG_KEYS; do eval "echo \"$_k=\$$_k\""; done > "$CFG.tmp.$$" && mv "$CFG.tmp.$$" "$CFG"
+}
+
+write_state() {
+  for _k in $STATE_KEYS; do eval "echo \"$_k='\$$_k'\""; done > "$STATE_FILE.tmp.$$" && mv "$STATE_FILE.tmp.$$" "$STATE_FILE"
 }
 
 # ------------------------------------------------------------------------------
@@ -188,7 +148,7 @@ take_first_n_sorted() {
 }
 
 # ------------------------------------------------------------------------------
-# Tự nhận diện kiến trúc nhân CPU (Little / Mid / Prime) cho mọi máy Android
+# Chia nhân CPU cho từng chế độ, xếp từ nhân yếu đến nhân mạnh (mọi máy Android)
 # ------------------------------------------------------------------------------
 detect_topology() {
   if [ -f "$TOPO_CACHE" ]; then
@@ -199,11 +159,7 @@ detect_topology() {
     fi
   fi
 
-  _pairs=""
-  NCPU=0
-  _min_f=99999999
-  _max_f=0
-
+  _pairs=""; NCPU=0; _min_f=99999999; _little_cnt=0
   for _idx in 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     _dir="/sys/devices/system/cpu/cpu$_idx"
     [ -d "$_dir" ] || continue
@@ -212,101 +168,34 @@ detect_topology() {
     [ -z "$_f" ] && _f="$(cat "$_dir/cpu_capacity" 2>/dev/null)"
     [ -z "$_f" ] && _f=1000000
     [ "$_f" -gt 10000 ] 2>/dev/null && _f=$((_f / 1000))
-    [ "$_f" -lt "$_min_f" ] && _min_f="$_f"
-    [ "$_f" -gt "$_max_f" ] && _max_f="$_f"
+    if [ "$_f" -lt "$_min_f" ]; then _min_f="$_f"; _little_cnt=1
+    elif [ "$_f" -eq "$_min_f" ]; then _little_cnt=$((_little_cnt + 1)); fi
     _pairs="${_pairs}${_f}:${_idx}
 "
   done
-
   [ "$NCPU" -eq 0 ] && NCPU=4
+  [ "$_little_cnt" -ge "$NCPU" ] && _little_cnt=$((NCPU / 2))   # mọi nhân giống nhau
+  _sorted_idx="$(printf '%s' "$_pairs" | sort -t: -k1,1n -k2,2n | cut -d: -f2 | tr '\n' ' ')"
 
-  _sorted_idx="$(printf '%s' "$_pairs" | sed '/^$/d' | sort -t: -k1,1n -k2,2n | cut -d: -f2 | tr '\n' ' ')"
-  _little_list=""; _mid_list=""; _prime_list=""
-  _little_cnt=0
-
-  for _line in $(printf '%s' "$_pairs" | sed '/^$/d' | sort -t: -k2,2n); do
-    _f="${_line%%:*}"
-    _id="${_line##*:}"
-    if [ "$_min_f" -eq "$_max_f" ]; then
-      if [ "$_little_cnt" -lt $((NCPU / 2)) ]; then
-        _little_list="$_little_list $_id"; _little_cnt=$((_little_cnt + 1))
-      else
-        _prime_list="$_prime_list $_id"
-      fi
-    elif [ "$_f" -eq "$_min_f" ]; then
-      _little_list="$_little_list $_id"; _little_cnt=$((_little_cnt + 1))
-    elif [ "$_f" -eq "$_max_f" ]; then
-      _prime_list="$_prime_list $_id"
-    else
-      _mid_list="$_mid_list $_id"
-    fi
-  done
-
+  # Số nhân cho lệnh nặng. Lệnh nặng không bao giờ được dùng 2 nhân mạnh nhất.
   if [ "$NCPU" -ge 8 ]; then
-    _n_cool_bg=$((NCPU - 3)); _n_cool_hv=$((NCPU - 4))
-    _n_bal_bg=$((NCPU - 2));  _n_bal_hv=$((NCPU - 3))
-    _n_fast_bg=$((NCPU - 1)); _n_fast_hv=$((NCPU - 2))
-    [ "$_n_cool_hv" -lt "$_little_cnt" ] && _n_cool_hv="$_little_cnt"
-    [ "$_n_cool_bg" -le "$_n_cool_hv" ] && _n_cool_bg=$((_n_cool_hv + 1))
-    [ "$_n_bal_hv" -lt "$_little_cnt" ] && _n_bal_hv="$_little_cnt"
-  elif [ "$NCPU" -ge 6 ]; then
-    _n_cool_bg=3; _n_cool_hv=2
-    _n_bal_bg=4;  _n_bal_hv=3
-    _n_fast_bg=5; _n_fast_hv=4
-  else
-    _n_cool_bg=2; _n_cool_hv=1
-    _n_bal_bg=2;  _n_bal_hv=2
-    _n_fast_bg=3; _n_fast_hv=2
+    _n_cool=$((NCPU - 4)); _n_bal=$((NCPU - 3)); _n_fast=$((NCPU - 2))
+    [ "$_n_cool" -lt "$_little_cnt" ] && _n_cool="$_little_cnt"
+    [ "$_n_bal" -lt "$_little_cnt" ] && _n_bal="$_little_cnt"
+  elif [ "$NCPU" -ge 6 ]; then _n_cool=2; _n_bal=3; _n_fast=4
+  else _n_cool=1; _n_bal=2; _n_fast=2
   fi
 
-  _cool_bg_ids="$(take_first_n_sorted "$_n_cool_bg" $_sorted_idx)"
-  _cool_hv_ids="$(take_first_n_sorted "$_n_cool_hv" $_sorted_idx)"
-  _bal_bg_ids="$(take_first_n_sorted "$_n_bal_bg" $_sorted_idx)"
-  _bal_hv_ids="$(take_first_n_sorted "$_n_bal_hv" $_sorted_idx)"
-  _fast_bg_ids="$(take_first_n_sorted "$_n_fast_bg" $_sorted_idx)"
-  _fast_hv_ids="$(take_first_n_sorted "$_n_fast_hv" $_sorted_idx)"
-  _all_ids="$(take_first_n_sorted "$NCPU" $_sorted_idx)"
+  _ids="$(take_first_n_sorted $((NCPU - 1)) $_sorted_idx)"; CTRL_CPUS="$(cpus_to_range $_ids)"; CTRL_MASK="$(cpus_to_hexmask $_ids)"
+  _ids="$(take_first_n_sorted "$_n_cool" $_sorted_idx)";    COOL_CPUS="$(cpus_to_range $_ids)"; COOL_MASK="$(cpus_to_hexmask $_ids)"
+  _ids="$(take_first_n_sorted "$_n_bal" $_sorted_idx)";     BAL_CPUS="$(cpus_to_range $_ids)";  BAL_MASK="$(cpus_to_hexmask $_ids)"
+  _ids="$(take_first_n_sorted "$_n_fast" $_sorted_idx)";    FAST_CPUS="$(cpus_to_range $_ids)"; FAST_MASK="$(cpus_to_hexmask $_ids)"
+  ALL_CPUS="$(cpus_to_range $(take_first_n_sorted "$NCPU" $_sorted_idx))"
 
-  LITTLE_CPUS="$(cpus_to_range $_little_list)"
-  MID_CPUS="$(cpus_to_range $_mid_list)"
-  PRIME_CPUS="$(cpus_to_range $_prime_list)"
-  ALL_CPUS="$(cpus_to_range $_all_ids)"
-
-  COOL_BG_CPUS="$(cpus_to_range $_cool_bg_ids)"; COOL_HV_CPUS="$(cpus_to_range $_cool_hv_ids)"
-  COOL_BG_MASK="$(cpus_to_hexmask $_cool_bg_ids)"; COOL_HV_MASK="$(cpus_to_hexmask $_cool_hv_ids)"
-
-  BAL_BG_CPUS="$(cpus_to_range $_bal_bg_ids)"; BAL_HV_CPUS="$(cpus_to_range $_bal_hv_ids)"
-  BAL_BG_MASK="$(cpus_to_hexmask $_bal_bg_ids)"; BAL_HV_MASK="$(cpus_to_hexmask $_bal_hv_ids)"
-
-  FAST_BG_CPUS="$(cpus_to_range $_fast_bg_ids)"; FAST_HV_CPUS="$(cpus_to_range $_fast_hv_ids)"
-  FAST_BG_MASK="$(cpus_to_hexmask $_fast_bg_ids)"; FAST_HV_MASK="$(cpus_to_hexmask $_fast_hv_ids)"
-
-  LITTLE_MASK="$(cpus_to_hexmask $_little_list)"
-  ALL_MASK="$(cpus_to_hexmask $_all_ids)"
-
-  cat <<EOF > "${TOPO_CACHE}.tmp.$$"
-_tv="$TOPO_VER"
-NCPU=$NCPU
-LITTLE_CPUS="$LITTLE_CPUS"
-MID_CPUS="$MID_CPUS"
-PRIME_CPUS="$PRIME_CPUS"
-ALL_CPUS="$ALL_CPUS"
-COOL_BG_CPUS="$COOL_BG_CPUS"
-COOL_HV_CPUS="$COOL_HV_CPUS"
-COOL_BG_MASK="$COOL_BG_MASK"
-COOL_HV_MASK="$COOL_HV_MASK"
-BAL_BG_CPUS="$BAL_BG_CPUS"
-BAL_HV_CPUS="$BAL_HV_CPUS"
-BAL_BG_MASK="$BAL_BG_MASK"
-BAL_HV_MASK="$BAL_HV_MASK"
-FAST_BG_CPUS="$FAST_BG_CPUS"
-FAST_HV_CPUS="$FAST_HV_CPUS"
-FAST_BG_MASK="$FAST_BG_MASK"
-FAST_HV_MASK="$FAST_HV_MASK"
-LITTLE_MASK="$LITTLE_MASK"
-ALL_MASK="$ALL_MASK"
-EOF
-  mv "${TOPO_CACHE}.tmp.$$" "$TOPO_CACHE" 2>/dev/null
+  {
+    echo "_tv=$TOPO_VER"
+    for _k in NCPU ALL_CPUS CTRL_CPUS CTRL_MASK COOL_CPUS COOL_MASK BAL_CPUS BAL_MASK FAST_CPUS FAST_MASK; do eval "echo \"$_k='\$$_k'\""; done
+  } > "$TOPO_CACHE.tmp.$$" && mv "$TOPO_CACHE.tmp.$$" "$TOPO_CACHE"
 }
 
 compute_ui_reserved() {
@@ -323,1222 +212,691 @@ compute_ui_reserved() {
 }
 
 # ------------------------------------------------------------------------------
-# Phát hiện cảm biến nhiệt (có versioning cache để nâng cấp tự cập nhật zone)
+# Nhiệt độ, chỉ để hiển thị (đơn vị 0,1 độ C). Dò cảm biến mỗi lần vì số thứ tự zone có thể đổi sau khi khởi động lại.
 # ------------------------------------------------------------------------------
-init_thermal_map() {
-  if [ -f "$THERM_MAP" ]; then
-    _tmv=""
-    . "$THERM_MAP"
-    [ "${_tmv:-}" = "$THERM_MAP_VER" ] && return 0
-  fi
-
-  TZ_SKIN=""
-  TZ_CPU=""
-  _skin_prio=99
-  _cpu_prio=99
-
+find_sensors() {
+  TZ_SKIN=""; TZ_CPU=""; _sp=99; _cp=99
   for _tz in /sys/class/thermal/thermal_zone*; do
-    [ -r "$_tz/type" ] && [ -r "$_tz/temp" ] || continue
-    _t="$(cat "$_tz/type" 2>/dev/null)"
-    case "$_t" in
+    rd "$_tz/type" || continue
+    case "$R" in
       tz_shell)                _p=1 ;;
       shell_front|shell_back)  _p=2 ;;
       quiet_therm|quiet-therm) _p=3 ;;
       skin-therm*|skin_therm*) _p=4 ;;
       msm-skin-therm)          _p=5 ;;
       xo-therm*|xo_therm*)     _p=6 ;;
-      *) _p=99 ;;
+      *)                       _p=99 ;;
     esac
-    if [ "$_p" -lt "$_skin_prio" ]; then
-      _skin_prio="$_p"
-      TZ_SKIN="$_tz/temp"
-    fi
-
-    case "$_t" in
-      cpuss-0)                           _cp=1 ;;
-      cpuss-1)                           _cp=2 ;;
-      cpu-1-1-1|cpu-1-0-0)               _cp=3 ;;
-      cpu-0-0-0|soc_thermal|soc-thermal) _cp=4 ;;
-      mtktscpu|tsens_tz_sensor0|cpu_therm*) _cp=5 ;;
-      *cpu*)                             _cp=8 ;;
-      *) _cp=99 ;;
+    [ "$_p" -lt "$_sp" ] && { _sp="$_p"; TZ_SKIN="$_tz/temp"; }
+    case "$R" in
+      cpuss-0)                              _p=1 ;;
+      cpuss-1)                              _p=2 ;;
+      cpu-1-1-1|cpu-1-0-0)                  _p=3 ;;
+      cpu-0-0-0|soc_thermal|soc-thermal)    _p=4 ;;
+      mtktscpu|tsens_tz_sensor0|cpu_therm*) _p=5 ;;
+      *cpu*)                                _p=8 ;;
+      *)                                    _p=99 ;;
     esac
-    if [ "$_cp" -lt "$_cpu_prio" ]; then
-      _cpu_prio="$_cp"
-      TZ_CPU="$_tz/temp"
-    fi
+    [ "$_p" -lt "$_cp" ] && { _cp="$_p"; TZ_CPU="$_tz/temp"; }
   done
-
-  cat <<EOF > "${THERM_MAP}.tmp.$$"
-_tmv="$THERM_MAP_VER"
-TZ_SKIN="$TZ_SKIN"
-TZ_CPU="$TZ_CPU"
-EOF
-  mv "${THERM_MAP}.tmp.$$" "$THERM_MAP" 2>/dev/null
 }
 
-norm_temp_c() {
-  _raw="$1"
-  case "$_raw" in ''|*[!0-9-]*) printf '0'; return ;; esac
-  if [ "$_raw" -lt 0 ]; then printf '0'
-  elif [ "$_raw" -gt 1000 ]; then printf '%d' $((_raw / 1000))
-  elif [ "$_raw" -gt 150 ]; then printf '%d' $((_raw / 10))
-  else printf '%d' "$_raw"
+to_tenths() {
+  case "$1" in ''|*[!0-9]*) T10=0; return ;; esac
+  if [ "$1" -gt 1000 ]; then T10=$(($1 / 100))
+  elif [ "$1" -gt 150 ]; then T10="$1"
+  else T10=$(($1 * 10))
   fi
 }
 
 read_temps() {
-  init_thermal_map
-  _braw="$(cat /sys/class/power_supply/battery/temp 2>/dev/null)"
-  case "$_braw" in
-    ''|*[!0-9]*) TEMP_BATT_10=0; TEMP_BATT_C=0 ;;
-    *)
-      if [ "$_braw" -gt 1000 ]; then TEMP_BATT_10=$((_braw / 100))
-      elif [ "$_braw" -lt 100 ]; then TEMP_BATT_10=$((_braw * 10))
-      else TEMP_BATT_10="$_braw"
-      fi
-      TEMP_BATT_C=$((TEMP_BATT_10 / 10))
-      ;;
-  esac
-
-  if [ -n "$TZ_SKIN" ] && [ -r "$TZ_SKIN" ]; then
-    TEMP_SKIN_C="$(norm_temp_c "$(cat "$TZ_SKIN" 2>/dev/null)")"
-  else
-    TEMP_SKIN_C="$TEMP_BATT_C"
-  fi
-
-  if [ -n "$TZ_CPU" ] && [ -r "$TZ_CPU" ]; then
-    TEMP_CPU_C="$(norm_temp_c "$(cat "$TZ_CPU" 2>/dev/null)")"
-  else
-    TEMP_CPU_C=0
-  fi
+  rd /sys/class/power_supply/battery/temp; to_tenths "$R"; TEMP_BATT_10="$T10"
+  if [ -n "$TZ_SKIN" ]; then rd "$TZ_SKIN"; to_tenths "$R"; TEMP_SKIN_10="$T10"; else TEMP_SKIN_10="$TEMP_BATT_10"; fi
+  if [ -n "$TZ_CPU" ]; then rd "$TZ_CPU"; to_tenths "$R"; TEMP_CPU_10="$T10"; else TEMP_CPU_10=0; fi
 }
 
 # ------------------------------------------------------------------------------
-# Phát hiện điểm mount cgroup (cgroup v1 Android & v2)
+# Thông số theo chế độ
+# ------------------------------------------------------------------------------
+# Nhóm điều khiển (cầu nối, agent) là nơi chữ của AI đi qua để lên màn hình mà lại dùng rất ít CPU, nên chế độ
+# nào cũng được chạy thoáng. Chỉ lệnh nặng bị giới hạn theo chế độ.
+resolve_params() {
+  BG_CPUS="$CTRL_CPUS"; BG_MASK="$CTRL_MASK"
+  # HEAVY_NICE chỉ dùng cho máy không có nhóm CPU (cpuctl)
+  case "$PROFILE" in
+    cool)         HEAVY_CPUS="$COOL_CPUS"; HEAVY_MASK="$COOL_MASK"; HEAVY_UCLAMP=38; HEAVY_SHARES=128; HEAVY_QUOTA=180000; HEAVY_NICE=14 ;;
+    smooth_build) HEAVY_CPUS="$FAST_CPUS"; HEAVY_MASK="$FAST_MASK"; HEAVY_UCLAMP=70; HEAVY_SHARES=256; HEAVY_QUOTA=400000; HEAVY_NICE=10 ;;
+    *)            HEAVY_CPUS="$BAL_CPUS";  HEAVY_MASK="$BAL_MASK";  HEAVY_UCLAMP=52; HEAVY_SHARES=192; HEAVY_QUOTA=260000; HEAVY_NICE=12 ;;
+  esac
+  [ "$CUSTOM_UCLAMP" -ge 25 ] && HEAVY_UCLAMP="$CUSTOM_UCLAMP"
+  PARAMS="$PROFILE $HEAVY_UCLAMP $QUOTA_ENABLE $IO_ISOLATE $OOM_GUARD"
+}
+
+# ------------------------------------------------------------------------------
+# Nhóm CPU của module (cgroup v1 của Android). Chỉ ghi khi thông số đổi.
 # ------------------------------------------------------------------------------
 detect_cgroups() {
-  CPUSET_ROOT=""
-  CPUCTL_ROOT=""
-  BLKIO_ROOT=""
-  CG2_ROOT=""
-
-  [ -d /dev/cpuset ] && [ -e /dev/cpuset/cpus -o -e /dev/cpuset/cpuset.cpus ] && CPUSET_ROOT="/dev/cpuset"
-  [ -d /dev/cpuctl ] && [ -e /dev/cpuctl/cgroup.procs ] && CPUCTL_ROOT="/dev/cpuctl"
-  [ -d /dev/blkio ] && [ -e /dev/blkio/cgroup.procs ] && BLKIO_ROOT="/dev/blkio"
-  [ -d /sys/fs/cgroup ] && [ -e /sys/fs/cgroup/cgroup.controllers ] && CG2_ROOT="/sys/fs/cgroup"
-
-  if [ -z "$CPUSET_ROOT" ] || [ -z "$CPUCTL_ROOT" ] || [ -z "$BLKIO_ROOT" ]; then
-    while read -r _dev _mp _fs _opts _; do
-      if [ "$_fs" = "cgroup" ]; then
-        case ",$_opts," in *,cpuset,*) [ -z "$CPUSET_ROOT" ] && CPUSET_ROOT="$_mp" ;; esac
-        case ",$_opts," in *,cpu,*)    [ -z "$CPUCTL_ROOT" ] && CPUCTL_ROOT="$_mp" ;; esac
-        case ",$_opts," in *,blkio,*)  [ -z "$BLKIO_ROOT" ]  && BLKIO_ROOT="$_mp" ;; esac
-      elif [ "$_fs" = "cgroup2" ] && [ -z "$CG2_ROOT" ]; then
-        CG2_ROOT="$_mp"
-      fi
-    done < /proc/mounts 2>/dev/null
+  CPUSET_ROOT=""; CPUCTL_ROOT=""; BLKIO_ROOT=""
+  { [ -e /dev/cpuset/cpus ] || [ -e /dev/cpuset/cpuset.cpus ]; } && CPUSET_ROOT=/dev/cpuset
+  [ -e /dev/cpuctl/cgroup.procs ] && CPUCTL_ROOT=/dev/cpuctl
+  [ -e /dev/blkio/cgroup.procs ] && BLKIO_ROOT=/dev/blkio
+  if [ -z "$CPUSET_ROOT" ] || [ -z "$CPUCTL_ROOT" ]; then
+    while read -r _ _mp _fs _opts _; do
+      [ "$_fs" = "cgroup" ] || continue
+      case ",$_opts," in *,cpuset,*) [ -z "$CPUSET_ROOT" ] && CPUSET_ROOT="$_mp" ;; esac
+      case ",$_opts," in *,cpu,*)    [ -z "$CPUCTL_ROOT" ] && CPUCTL_ROOT="$_mp" ;; esac
+      case ",$_opts," in *,blkio,*)  [ -z "$BLKIO_ROOT" ]  && BLKIO_ROOT="$_mp" ;; esac
+    done < /proc/mounts
   fi
-}
-
-# ------------------------------------------------------------------------------
-# Tính thông số hiệu lực dựa trên Profile + Bảo vệ nhiệt (có Hysteresis)
-# ------------------------------------------------------------------------------
-resolve_profile_params() {
-  _prev_therm="${1:-normal}"
-  read_temps
-
-  THERMAL_STATE="normal"
-  if [ "$THERMAL_GUARD" = "1" ] && [ "$PROFILE" != "stock" ] && [ "$ENABLED" = "1" ]; then
-    _hot_batt=$((THERM_BATT_C + 3))
-    _hot_skin=$((THERM_SKIN_C + 3))
-    _hot_cpu=$((THERM_CPU_C + 8))
-
-    if [ "$TEMP_BATT_C" -ge "$_hot_batt" ] || [ "$TEMP_SKIN_C" -ge "$_hot_skin" ] || [ "$TEMP_CPU_C" -ge "$_hot_cpu" ]; then
-      THERMAL_STATE="hot"
-    elif [ "$TEMP_BATT_C" -ge "$THERM_BATT_C" ] || [ "$TEMP_SKIN_C" -ge "$THERM_SKIN_C" ] || [ "$TEMP_CPU_C" -ge "$THERM_CPU_C" ]; then
-      THERMAL_STATE="warm"
-    elif [ "$_prev_therm" = "hot" ]; then
-      if [ "$TEMP_BATT_C" -ge "$THERM_BATT_C" ] || [ "$TEMP_SKIN_C" -ge "$THERM_SKIN_C" ] || [ "$TEMP_CPU_C" -ge "$THERM_CPU_C" ]; then
-        THERMAL_STATE="warm"
-      else
-        THERMAL_STATE="normal"
-      fi
-    elif [ "$_prev_therm" = "warm" ]; then
-      _rel_batt=$((THERM_BATT_C - 2))
-      _rel_skin=$((THERM_SKIN_C - 2))
-      _rel_cpu=$((THERM_CPU_C - 5))
-      if [ "$TEMP_BATT_C" -ge "$_rel_batt" ] || [ "$TEMP_SKIN_C" -ge "$_rel_skin" ] || [ "$TEMP_CPU_C" -ge "$_rel_cpu" ]; then
-        THERMAL_STATE="warm"
-      else
-        THERMAL_STATE="normal"
-      fi
-    fi
-  fi
-
-  EFFECTIVE_PROFILE="$PROFILE"
-  if [ "$ENABLED" != "1" ] || [ "$PROFILE" = "stock" ]; then
-    EFFECTIVE_PROFILE="stock"
-  elif [ "$THERMAL_STATE" = "hot" ]; then
-    EFFECTIVE_PROFILE="thermal_hot"
-  elif [ "$THERMAL_STATE" = "warm" ]; then
-    case "$PROFILE" in
-      smooth_build) EFFECTIVE_PROFILE="balanced" ;;
-      balanced)     EFFECTIVE_PROFILE="cool" ;;
-      cool)         EFFECTIVE_PROFILE="thermal_hot" ;;
-    esac
-  fi
-
-  case "$EFFECTIVE_PROFILE" in
-    thermal_hot)
-      BG_CPUS="$LITTLE_CPUS";      HEAVY_CPUS="$LITTLE_CPUS"
-      BG_MASK="$LITTLE_MASK";      HEAVY_MASK="$LITTLE_MASK"
-      BG_UCLAMP=36;                HEAVY_UCLAMP=28
-      BG_SHARES=192;               HEAVY_SHARES=96
-      BG_QUOTA=160000;             HEAVY_QUOTA=120000
-      BG_NICE=10;                  HEAVY_NICE=16
-      ;;
-    cool)
-      BG_CPUS="$COOL_BG_CPUS";     HEAVY_CPUS="$COOL_HV_CPUS"
-      BG_MASK="$COOL_BG_MASK";     HEAVY_MASK="$COOL_HV_MASK"
-      BG_UCLAMP=50;                HEAVY_UCLAMP=38
-      BG_SHARES=256;               HEAVY_SHARES=128
-      BG_QUOTA=260000;             HEAVY_QUOTA=180000
-      BG_NICE=8;                   HEAVY_NICE=14
-      ;;
-    smooth_build)
-      BG_CPUS="$FAST_BG_CPUS";     HEAVY_CPUS="$FAST_HV_CPUS"
-      BG_MASK="$FAST_BG_MASK";     HEAVY_MASK="$FAST_HV_MASK"
-      BG_UCLAMP=84;                HEAVY_UCLAMP=70
-      BG_SHARES=512;               HEAVY_SHARES=256
-      BG_QUOTA=540000;             HEAVY_QUOTA=400000
-      BG_NICE=4;                   HEAVY_NICE=10
-      ;;
-    stock)
-      BG_CPUS="$ALL_CPUS";         HEAVY_CPUS="$ALL_CPUS"
-      BG_MASK="$ALL_MASK";         HEAVY_MASK="$ALL_MASK"
-      BG_UCLAMP=100;               HEAVY_UCLAMP=100
-      BG_SHARES=1024;              HEAVY_SHARES=1024
-      BG_QUOTA=-1;                 HEAVY_QUOTA=-1
-      BG_NICE=0;                   HEAVY_NICE=0
-      ;;
-    *) # balanced
-      BG_CPUS="$BAL_BG_CPUS";      HEAVY_CPUS="$BAL_HV_CPUS"
-      BG_MASK="$BAL_BG_MASK";      HEAVY_MASK="$BAL_HV_MASK"
-      BG_UCLAMP=68;                HEAVY_UCLAMP=52
-      BG_SHARES=384;               HEAVY_SHARES=192
-      BG_QUOTA=380000;             HEAVY_QUOTA=260000
-      BG_NICE=6;                   HEAVY_NICE=12
-      ;;
-  esac
-
-  if [ "$EFFECTIVE_PROFILE" != "stock" ] && [ "$EFFECTIVE_PROFILE" != "thermal_hot" ]; then
-    case "$CUSTOM_UCLAMP" in
-      ''|*[!0-9]*) ;;
-      *)
-        if [ "$CUSTOM_UCLAMP" -ge 25 ] && [ "$CUSTOM_UCLAMP" -le 95 ]; then
-          BG_UCLAMP="$CUSTOM_UCLAMP"
-          HEAVY_UCLAMP=$((CUSTOM_UCLAMP - 14))
-          [ "$HEAVY_UCLAMP" -lt 20 ] && HEAVY_UCLAMP=20
-        fi
-        ;;
-    esac
-  fi
-
-  UI_RESERVED_CPUS="$(compute_ui_reserved "$BG_MASK")"
-}
-
-# ------------------------------------------------------------------------------
-# Thiết lập cgroup antigem_bg & antigem_heavy (kiểm chứng ghi thành công thật)
-# ------------------------------------------------------------------------------
-write_if_exists() {
-  [ -w "$2" ] && printf '%s\n' "$1" > "$2" 2>/dev/null
-}
-
-setup_cpuset_group() {
-  _dir="$1"; _cpus="$2"
-  mkdir -p "$_dir" 2>/dev/null || return 1
-  _root_mems=""
-  [ -r "$CPUSET_ROOT/mems" ] && _root_mems="$(cat "$CPUSET_ROOT/mems" 2>/dev/null)"
-  [ -z "$_root_mems" ] && [ -r "$CPUSET_ROOT/cpuset.mems" ] && _root_mems="$(cat "$CPUSET_ROOT/cpuset.mems" 2>/dev/null)"
-  [ -z "$_root_mems" ] && _root_mems="0"
-
-  if [ -e "$_dir/mems" ]; then
-    write_if_exists "$_root_mems" "$_dir/mems" || return 1
-    write_if_exists "$_cpus" "$_dir/cpus" || return 1
-    write_if_exists "1" "$_dir/sched_load_balance"
-  elif [ -e "$_dir/cpuset.mems" ]; then
-    write_if_exists "$_root_mems" "$_dir/cpuset.mems" || return 1
-    write_if_exists "$_cpus" "$_dir/cpuset.cpus" || return 1
-  else
-    return 1
-  fi
-  return 0
-}
-
-setup_cpuctl_group() {
-  _dir="$1"; _uclamp="$2"; _shares="$3"; _quota="$4"
-  mkdir -p "$_dir" 2>/dev/null || return 1
-
-  write_if_exists "0" "$_dir/cpu.uclamp.min"
-  if [ -w "$_dir/cpu.uclamp.max" ]; then
-    if [ "$_uclamp" -ge 100 ] 2>/dev/null; then
-      printf 'max\n' > "$_dir/cpu.uclamp.max" 2>/dev/null && CGROUP_UCLAMP_OK=1
-    else
-      printf '%s\n' "$_uclamp" > "$_dir/cpu.uclamp.max" 2>/dev/null && CGROUP_UCLAMP_OK=1
-    fi
-  fi
-  write_if_exists "0" "$_dir/cpu.uclamp.latency_sensitive"
-  write_if_exists "$_shares" "$_dir/cpu.shares"
-
-  if [ -w "$_dir/cpu.cfs_quota_us" ]; then
-    if [ "$QUOTA_ENABLE" = "1" ] && [ "$_quota" -gt 0 ] 2>/dev/null; then
-      write_if_exists "100000" "$_dir/cpu.cfs_period_us"
-      printf '%s\n' "$_quota" > "$_dir/cpu.cfs_quota_us" 2>/dev/null && CGROUP_QUOTA_OK=1
-    else
-      printf '%s\n' "-1" > "$_dir/cpu.cfs_quota_us" 2>/dev/null
-    fi
-  fi
-  return 0
-}
-
-setup_cgroups() {
-  detect_cgroups
-  CGROUP_CPUSET_OK=0
-  CGROUP_CPUCTL_OK=0
-  CGROUP_BLKIO_OK=0
-  CGROUP_UCLAMP_OK=0
-  CGROUP_QUOTA_OK=0
-
-  CG_CPUSET_BG=""; CG_CPUSET_HV=""
-  CG_CPUCTL_BG=""; CG_CPUCTL_HV=""
-  CG_BLKIO_BG=""
-
-  if [ -n "$CPUSET_ROOT" ]; then
-    if setup_cpuset_group "$CPUSET_ROOT/antigem_bg" "$BG_CPUS"; then
-      CG_CPUSET_BG="$CPUSET_ROOT/antigem_bg"
-      CGROUP_CPUSET_OK=1
-    elif [ -d "$CPUSET_ROOT/background" ]; then
-      CG_CPUSET_BG="$CPUSET_ROOT/background"
-      CGROUP_CPUSET_OK=1
-    fi
-
-    if setup_cpuset_group "$CPUSET_ROOT/antigem_heavy" "$HEAVY_CPUS"; then
-      CG_CPUSET_HV="$CPUSET_ROOT/antigem_heavy"
-    else
-      CG_CPUSET_HV="$CG_CPUSET_BG"
-    fi
-  fi
-
-  if [ -n "$CPUCTL_ROOT" ]; then
-    if setup_cpuctl_group "$CPUCTL_ROOT/antigem_bg" "$BG_UCLAMP" "$BG_SHARES" "$BG_QUOTA"; then
-      CG_CPUCTL_BG="$CPUCTL_ROOT/antigem_bg"
-      CGROUP_CPUCTL_OK=1
-    elif [ -d "$CPUCTL_ROOT/background" ]; then
-      CG_CPUCTL_BG="$CPUCTL_ROOT/background"
-      CGROUP_CPUCTL_OK=1
-    fi
-
-    if setup_cpuctl_group "$CPUCTL_ROOT/antigem_heavy" "$HEAVY_UCLAMP" "$HEAVY_SHARES" "$HEAVY_QUOTA"; then
-      CG_CPUCTL_HV="$CPUCTL_ROOT/antigem_heavy"
-    else
-      CG_CPUCTL_HV="$CG_CPUCTL_BG"
-    fi
-  fi
-
-  if [ -n "$BLKIO_ROOT" ] && [ "$IO_ISOLATE" = "1" ]; then
-    if mkdir -p "$BLKIO_ROOT/antigem_bg" 2>/dev/null; then
-      write_if_exists "100" "$BLKIO_ROOT/antigem_bg/blkio.weight"
-      write_if_exists "100" "$BLKIO_ROOT/antigem_bg/blkio.bfq.weight"
-      CG_BLKIO_BG="$BLKIO_ROOT/antigem_bg"
-      CGROUP_BLKIO_OK=1
-    elif [ -d "$BLKIO_ROOT/background" ]; then
-      CG_BLKIO_BG="$BLKIO_ROOT/background"
-      CGROUP_BLKIO_OK=1
-    elif [ -d "$BLKIO_ROOT/normal" ]; then
-      CG_BLKIO_BG="$BLKIO_ROOT/normal"
-      CGROUP_BLKIO_OK=1
-    fi
-  fi
-}
-
-move_pid_to_cg() {
-  _pid="$1"; _cgdir="$2"
-  [ -n "$_cgdir" ] || return 0
-  if [ -w "$_cgdir/cgroup.procs" ]; then
-    printf '%s\n' "$_pid" > "$_cgdir/cgroup.procs" 2>/dev/null && return 0
-  fi
-  if [ -w "$_cgdir/tasks" ]; then
-    for _t in "/proc/$_pid/task/"*; do
-      _tid="${_t##*/}"
-      case "$_tid" in ''|*[!0-9]*) continue ;; esac
-      printf '%s\n' "$_tid" > "$_cgdir/tasks" 2>/dev/null
+  # Trọng số blkio chỉ có tác dụng khi kernel đang dùng bộ lập lịch BFQ (đo trên V2352A/vkyber: không đổi gì)
+  IO_SUPPORTED=0
+  if [ -n "$BLKIO_ROOT" ]; then
+    for _q in /sys/block/sda/queue/scheduler /sys/block/mmcblk0/queue/scheduler; do
+      rd "$_q" && case "$R" in *"[bfq]"*) IO_SUPPORTED=1 ;; esac
     done
   fi
 }
 
-# ------------------------------------------------------------------------------
-# Đặt nice CHÍNH XÁC (tự phát hiện Toybox renice -n cộng dồn vs BusyBox tuyệt đối)
-# ------------------------------------------------------------------------------
-read_stat_nice() {
-  _sf="$1"
-  [ -r "$_sf" ] || return 1
-  _s="$(cat "$_sf" 2>/dev/null)" || return 1
-  _after="${_s##*) }"
-  set -- $_after
-  printf '%s' "${17:-0}"
+cpuset_group() {
+  [ -d "$1" ] || mkdir "$1" || return 1
+  _pre=""; [ -e "$1/cpus" ] || _pre="cpuset."
+  rd "$CPUSET_ROOT/${_pre}mems"; _mems="${R:-0}"
+  rd "$1/${_pre}mems"; [ "$R" = "$_mems" ] || echo "$_mems" > "$1/${_pre}mems" || return 1
+  rd "$1/${_pre}cpus"; [ "$R" = "$2" ] || echo "$2" > "$1/${_pre}cpus" || return 1
 }
 
-detect_renice_mode() {
-  [ -n "${RENICE_MODE:-}" ] && return 0
-  _rh="$(renice --help 2>&1)"
-  case "$_rh" in
-    *INCREMENT*|*increment*|*add\ to*)
-      RENICE_MODE="delta"
-      return 0
-      ;;
-  esac
-  # Tự kiểm nghiệm trong 1 subshell tạm (~1ms): gọi renice -n 2 hai lần và so sánh _n2 > _n1
-  _probe="$(sh -c '
-    renice -n -19 -p $$ >/dev/null 2>&1 || true
-    renice -n 2 -p $$ >/dev/null 2>&1 || renice 2 $$ >/dev/null 2>&1
-    _s1="$(cat /proc/$$/stat 2>/dev/null)"; _a1="${_s1##*) }"; set -- $_a1; _n1="${17:-0}"
-    renice -n 2 -p $$ >/dev/null 2>&1 || renice 2 $$ >/dev/null 2>&1
-    _s2="$(cat /proc/$$/stat 2>/dev/null)"; _a2="${_s2##*) }"; set -- $_a2; _n2="${17:-0}"
-    printf "%s:%s" "$_n1" "$_n2"
-  ' 2>/dev/null)"
-  _p_n1="${_probe%%:*}"
-  _p_n2="${_probe##*:}"
-  if [ "${_p_n2:-0}" -gt "${_p_n1:-0}" ] 2>/dev/null; then
-    RENICE_MODE="delta"
-  else
-    RENICE_MODE="abs"
-  fi
-}
-
-set_nice_one_tid() {
-  _pid="$1"; _tid="$2"; _target="$3"
-  _cur="$(read_stat_nice "/proc/$_pid/task/$_tid/stat" 2>/dev/null)" || return 0
-  case "$_cur" in ''|*[!0-9-]*) return 0 ;; esac
-  [ "$_cur" -eq "$_target" ] 2>/dev/null && return 0
-
-  if [ "$RENICE_MODE" = "delta" ]; then
-    _delta=$((_target - _cur))
-    renice -n "$_delta" -p "$_tid" >/dev/null 2>&1
-  else
-    renice -n "$_target" -p "$_tid" >/dev/null 2>&1 || renice "$_target" "$_tid" >/dev/null 2>&1
-  fi
-}
-
-set_nice_all_threads() {
-  _pid="$1"; _target="$2"
-  detect_renice_mode
-  for _t in "/proc/$_pid/task/"*; do
-    _tid="${_t##*/}"
-    case "$_tid" in ''|*[!0-9]*) continue ;; esac
-    set_nice_one_tid "$_pid" "$_tid" "$_target"
-  done
-}
-
-set_ionice_pid() {
-  _pid="$1"; _cls="$2"; _lv="$3"
-  command -v ionice >/dev/null 2>&1 || return 0
-  if [ "$_cls" = "3" ]; then
-    ionice -c 3 -p "$_pid" >/dev/null 2>&1 || ionice -c 2 -n 7 -p "$_pid" >/dev/null 2>&1
-  else
-    ionice -c "$_cls" -n "$_lv" -p "$_pid" >/dev/null 2>&1
-  fi
-}
-
-set_taskset_pid() {
-  _pid="$1"; _hexmask="$2"
-  command -v taskset >/dev/null 2>&1 || return 0
-  for _t in "/proc/$_pid/task/"*; do
-    _tid="${_t##*/}"
-    case "$_tid" in ''|*[!0-9]*) continue ;; esac
-    taskset -p "$_hexmask" "$_tid" >/dev/null 2>&1
-  done
-}
-
-# Đưa chính daemon của module vào cgroup nền để không bao giờ đứng trên nhân Prime/Big
-isolate_self_daemon() {
-  detect_cgroups
-  if [ -n "$CPUSET_ROOT" ]; then
-    if [ -d "$CPUSET_ROOT/background" ]; then
-      move_pid_to_cg "$$" "$CPUSET_ROOT/background"
-    elif [ -d "$CPUSET_ROOT/system-background" ]; then
-      move_pid_to_cg "$$" "$CPUSET_ROOT/system-background"
-    fi
-  fi
-  if [ -n "$CPUCTL_ROOT" ] && [ -d "$CPUCTL_ROOT/background" ]; then
-    move_pid_to_cg "$$" "$CPUCTL_ROOT/background"
-  fi
-  if [ -n "$BLKIO_ROOT" ]; then
-    if [ -d "$BLKIO_ROOT/background" ]; then
-      move_pid_to_cg "$$" "$BLKIO_ROOT/background"
-    elif [ -d "$BLKIO_ROOT/normal" ]; then
-      move_pid_to_cg "$$" "$BLKIO_ROOT/normal"
-    fi
-  fi
-  set_nice_all_threads "$$" 15
-  set_ionice_pid "$$" 3 0
-}
-
-# ------------------------------------------------------------------------------
-# Phân loại tiến trình AntiGem:
-#   0 = không liên quan
-#   9 = App UI Android ai.antigem (Tầng 0: BẢO VỆ tuyệt đối)
-#   1 = Core chroot AntiGem (agy_ide_bridge, agy, claude, opencode, codex, su)
-#   2 = Worker nặng trong chroot (java/Gradle, node, javac, clang, rg, git, python, bash...)
-# ------------------------------------------------------------------------------
-classify_pid() {
-  _pid="$1"
-  [ -r "/proc/$_pid/cmdline" ] || { printf '0'; return; }
-  _cmd="$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null)"
-  [ -z "$_cmd" ] && { printf '0'; return; }
-
-  case "$_cmd" in
-    *antigemsmooth*) printf '0'; return ;;
-  esac
-
-  _first="${_cmd%% *}"
-  case "$_first" in
-    ai.antigem|ai.antigem:*)
-      printf '9'; return ;;
-  esac
-
-  _is_chroot=0
-  _root="$(readlink "/proc/$_pid/root" 2>/dev/null)"
-  case "$_root" in
-    /data/local/antigem*|*/antigem/ubuntu*|*/antigem/rootfs*)
-      _is_chroot=1 ;;
-  esac
-
-  if [ "$_is_chroot" -eq 0 ]; then
-    case "$_cmd" in
-      *agy_ide_bridge*|*/.antigem-exec*|*/opt/antigem/*|*antigravity-cli*|*/.antigem/run/bridge*)
-        _is_chroot=1 ;;
-    esac
-  fi
-
-  [ "$_is_chroot" -eq 0 ] && { printf '0'; return; }
-
-  _comm="$(cat "/proc/$_pid/comm" 2>/dev/null)"
-  case "$_comm" in
-    agy_ide_bridge|agy|claude|opencode|codex|su|sshd|login)
-      printf '1' ;;
-    *)
-      case "$_cmd" in
-        *agy_ide_bridge*|*"/.local/bin/agy "*|*"/.local/bin/claude "*|*"/.opencode/bin/opencode "*|*"/.local/bin/codex "*)
-          printf '1' ;;
-        *)
-          printf '2' ;;
-      esac
-      ;;
-  esac
-}
-
-# ------------------------------------------------------------------------------
-# Quét nhanh chỉ các PID liên quan AntiGem (~0.2s thay vì duyệt 1100+ PID)
-# ------------------------------------------------------------------------------
-list_candidate_pids() {
-  (
-    ls -ld /proc/[0-9]*/root 2>/dev/null | awk '
-      /\/antigem|antigem\/ubuntu|antigem\/rootfs/ {
-        if (split($0, a, "/proc/") > 1) {
-          split(a[2], b, "/")
-          if (b[1] ~ /^[0-9]+$/) print b[1]
-        }
-      }
-    '
-    { ps -A -o PID,ARGS 2>/dev/null || ps -eo pid,args 2>/dev/null || ps -w 2>/dev/null; } | awk '
-      /antigemsmooth/ { next }
-      $1 ~ /^[0-9]+$/ && (/[ \t]ai\.antigem([: \t]|$)/ || /agy_ide_bridge|\.antigem-exec|\/opt\/antigem\/|antigravity-cli|\.antigem\/run\/bridge/) {
-        print $1
-      }
-    '
-  ) | sort -nu
-}
-
-# ------------------------------------------------------------------------------
-# Áp dụng cách ly một lần lên toàn bộ tiến trình AntiGem hiện hành
-# ------------------------------------------------------------------------------
-apply_once() {
-  _force="${1:-0}"
-  _prev_therm="${2:-normal}"
-
-  acquire_lock || return 1
-  load_config
-  detect_topology
-  resolve_profile_params "$_prev_therm"
-
-  if [ "$EFFECTIVE_PROFILE" = "stock" ]; then
-    restore_stock_internal
-    release_lock
-    return 0
-  fi
-
-  setup_cgroups
-  detect_renice_mode
-
-  _cnt_core=0
-  _cnt_heavy=0
-  _cnt_moved=0
-  _ui_pid=""
-
-  for _pid in $(list_candidate_pids); do
-    [ "$_pid" = "1" ] || [ "$_pid" = "$$" ] && continue
-    [ -d "/proc/$_pid" ] || continue
-
-    _tier="$(classify_pid "$_pid")"
-    [ "$_tier" = "0" ] && continue
-
-    if [ "$_tier" = "9" ]; then
-      _ui_pid="$_pid"
-      if [ "$PROTECT_UI" = "1" ]; then
-        _cg_ui="$(cat "/proc/$_pid/cgroup" 2>/dev/null)"
-        case "$_cg_ui" in
-          *antigem_bg*|*antigem_heavy*)
-            [ -n "$CPUSET_ROOT" ] && [ -d "$CPUSET_ROOT/top-app" ] && move_pid_to_cg "$_pid" "$CPUSET_ROOT/top-app"
-            [ -n "$CPUCTL_ROOT" ] && [ -d "$CPUCTL_ROOT/top-app" ] && move_pid_to_cg "$_pid" "$CPUCTL_ROOT/top-app"
-            ;;
-        esac
-      fi
-      continue
-    fi
-
-    if [ "$_tier" = "1" ]; then
-      _cnt_core=$((_cnt_core + 1))
-      _t_cpuset="$CG_CPUSET_BG"
-      _t_cpuctl="$CG_CPUCTL_BG"
-      _t_mask="$BG_MASK"
-      _t_nice="$BG_NICE"
-      _t_cgname="antigem_bg"
+cpuctl_group() {
+  [ -d "$1" ] || mkdir "$1" || return 1
+  [ -e "$1/cpu.uclamp.min" ] && echo 0 > "$1/cpu.uclamp.min"
+  if [ -e "$1/cpu.uclamp.max" ]; then echo "$2" > "$1/cpu.uclamp.max" && CGROUP_UCLAMP_OK=1; fi
+  [ -e "$1/cpu.shares" ] && echo "$3" > "$1/cpu.shares"
+  if [ -e "$1/cpu.cfs_quota_us" ]; then
+    if [ "$QUOTA_ENABLE" = "1" ] && [ "$4" -gt 0 ]; then
+      echo 100000 > "$1/cpu.cfs_period_us"; echo "$4" > "$1/cpu.cfs_quota_us" && CGROUP_QUOTA_OK=1
     else
-      _cnt_heavy=$((_cnt_heavy + 1))
-      _t_cpuset="$CG_CPUSET_HV"
-      _t_cpuctl="$CG_CPUCTL_HV"
-      _t_mask="$HEAVY_MASK"
-      _t_nice="$HEAVY_NICE"
-      _t_cgname="antigem_heavy"
+      echo -1 > "$1/cpu.cfs_quota_us"
     fi
-
-    _cur_cg="$(cat "/proc/$_pid/cgroup" 2>/dev/null)"
-    _cur_ni="$(read_stat_nice "/proc/$_pid/stat" 2>/dev/null || echo 0)"
-    _need_move=0
-
-    if [ "$_force" = "1" ]; then
-      _need_move=1
-    else
-      if [ -n "$_t_cpuset" ]; then
-        case "$_cur_cg" in *"cpuset:/$_t_cgname"*|*"cpuset:/background"*) ;; *) _need_move=1 ;; esac
-      fi
-      if [ -n "$_t_cpuctl" ]; then
-        case "$_cur_cg" in *"cpu:/$_t_cgname"*|*"cpu:/background"*) ;; *) _need_move=1 ;; esac
-      fi
-      [ "${_cur_ni:-0}" -ne "$_t_nice" ] 2>/dev/null && _need_move=1
-    fi
-
-    [ "$_need_move" -eq 0 ] && continue
-    _cnt_moved=$((_cnt_moved + 1))
-
-    if [ -n "$_t_cpuset" ]; then
-      move_pid_to_cg "$_pid" "$_t_cpuset"
-    else
-      set_taskset_pid "$_pid" "$_t_mask"
-    fi
-
-    [ -n "$_t_cpuctl" ] && move_pid_to_cg "$_pid" "$_t_cpuctl"
-
-    if [ "$IO_ISOLATE" = "1" ]; then
-      [ -n "$CG_BLKIO_BG" ] && move_pid_to_cg "$_pid" "$CG_BLKIO_BG"
-      if [ "$_tier" = "2" ]; then
-        set_ionice_pid "$_pid" 3 0
-      else
-        set_ionice_pid "$_pid" 2 6
-      fi
-    elif [ "$_force" = "1" ]; then
-      # Hoàn nguyên I/O khi người dùng tắt IO_ISOLATE
-      if [ -n "$BLKIO_ROOT" ]; then
-        if [ -d "$BLKIO_ROOT/top" ]; then move_pid_to_cg "$_pid" "$BLKIO_ROOT/top"
-        else move_pid_to_cg "$_pid" "$BLKIO_ROOT"
-        fi
-      fi
-      set_ionice_pid "$_pid" 2 4
-    fi
-
-    set_nice_all_threads "$_pid" "$_t_nice"
-
-    if [ "$_tier" = "2" ] && [ -w "/proc/$_pid/oom_score_adj" ]; then
-      _cur_oom="$(cat "/proc/$_pid/oom_score_adj" 2>/dev/null || echo 0)"
-      if [ "$OOM_GUARD" = "1" ]; then
-        if [ "${_cur_oom:-0}" -lt 250 ] 2>/dev/null; then
-          printf '300\n' > "/proc/$_pid/oom_score_adj" 2>/dev/null
-        fi
-      elif [ "$_force" = "1" ] && [ "${_cur_oom:-0}" -eq 300 ] 2>/dev/null; then
-        printf '0\n' > "/proc/$_pid/oom_score_adj" 2>/dev/null
-      fi
-    fi
-  done
-
-  cat <<EOF > "${STATE_FILE}.tmp.$$"
-EFFECTIVE_PROFILE="$EFFECTIVE_PROFILE"
-THERMAL_STATE="$THERMAL_STATE"
-BG_CPUS="$BG_CPUS"
-HEAVY_CPUS="$HEAVY_CPUS"
-UI_RESERVED_CPUS="$UI_RESERVED_CPUS"
-BG_UCLAMP="$BG_UCLAMP"
-HEAVY_UCLAMP="$HEAVY_UCLAMP"
-BG_QUOTA="$BG_QUOTA"
-HEAVY_QUOTA="$HEAVY_QUOTA"
-BG_NICE="$BG_NICE"
-HEAVY_NICE="$HEAVY_NICE"
-CGROUP_CPUSET_OK="$CGROUP_CPUSET_OK"
-CGROUP_CPUCTL_OK="$CGROUP_CPUCTL_OK"
-CGROUP_BLKIO_OK="$CGROUP_BLKIO_OK"
-CGROUP_UCLAMP_OK="$CGROUP_UCLAMP_OK"
-CGROUP_QUOTA_OK="$CGROUP_QUOTA_OK"
-LAST_CORE_CNT="$_cnt_core"
-LAST_HEAVY_CNT="$_cnt_heavy"
-LAST_UI_PID="$_ui_pid"
-EOF
-  mv "${STATE_FILE}.tmp.$$" "$STATE_FILE" 2>/dev/null
-
-  if [ "$_cnt_moved" -gt 0 ] || [ "$_force" = "1" ]; then
-    log_msg "apply profile=$EFFECTIVE_PROFILE therm=$THERMAL_STATE cpus=$BG_CPUS/$HEAVY_CPUS uclamp=$BG_UCLAMP/$HEAVY_UCLAMP nice=$BG_NICE/$HEAVY_NICE core=$_cnt_core heavy=$_cnt_heavy moved=$_cnt_moved"
   fi
-  release_lock
-}
-
-# ------------------------------------------------------------------------------
-# Trả tiến trình AntiGem về mặc định gốc (gồm cả nice=0, blkio, oom_score_adj)
-# ------------------------------------------------------------------------------
-restore_stock_internal() {
-  detect_cgroups
-  detect_topology
-  detect_renice_mode
-  _restored=0
-
-  for _pid in $(list_candidate_pids); do
-    [ "$_pid" = "1" ] || [ "$_pid" = "$$" ] && continue
-    [ -d "/proc/$_pid" ] || continue
-    _tier="$(classify_pid "$_pid")"
-    [ "$_tier" = "1" ] || [ "$_tier" = "2" ] || continue
-
-    [ -n "$CPUSET_ROOT" ] && [ -d "$CPUSET_ROOT/top-app" ] && move_pid_to_cg "$_pid" "$CPUSET_ROOT/top-app"
-    [ -n "$CPUCTL_ROOT" ] && [ -d "$CPUCTL_ROOT/top-app" ] && move_pid_to_cg "$_pid" "$CPUCTL_ROOT/top-app"
-    if [ -n "$BLKIO_ROOT" ]; then
-      if [ -d "$BLKIO_ROOT/top" ]; then move_pid_to_cg "$_pid" "$BLKIO_ROOT/top"
-      else move_pid_to_cg "$_pid" "$BLKIO_ROOT"
-      fi
-    fi
-    set_nice_all_threads "$_pid" 0
-    set_ionice_pid "$_pid" 2 4
-    set_taskset_pid "$_pid" "$ALL_MASK"
-    [ -w "/proc/$_pid/oom_score_adj" ] && printf '0\n' > "/proc/$_pid/oom_score_adj" 2>/dev/null
-    _restored=$((_restored + 1))
-  done
-
-  cat <<EOF > "${STATE_FILE}.tmp.$$"
-EFFECTIVE_PROFILE="stock"
-THERMAL_STATE="normal"
-BG_CPUS="$ALL_CPUS"
-HEAVY_CPUS="$ALL_CPUS"
-UI_RESERVED_CPUS="none"
-BG_UCLAMP="100"
-HEAVY_UCLAMP="100"
-BG_QUOTA="-1"
-HEAVY_QUOTA="-1"
-BG_NICE="0"
-HEAVY_NICE="0"
-CGROUP_CPUSET_OK="0"
-CGROUP_CPUCTL_OK="0"
-CGROUP_BLKIO_OK="0"
-CGROUP_UCLAMP_OK="0"
-CGROUP_QUOTA_OK="0"
-LAST_CORE_CNT="0"
-LAST_HEAVY_CNT="0"
-LAST_UI_PID=""
-EOF
-  mv "${STATE_FILE}.tmp.$$" "$STATE_FILE" 2>/dev/null
-  log_msg "restore_stock: restored $_restored processes"
-}
-
-# ------------------------------------------------------------------------------
-# Dọn GradleDaemon / KotlinCompileDaemon treo trong chroot AntiGem
-# ------------------------------------------------------------------------------
-reap_daemons() {
-  _drop_cache=0
-  [ "${1:-}" = "--drop-cache" ] && _drop_cache=1
-  _killed=0
-  _freed_kb=0
-
-  for _pid in $(list_candidate_pids); do
-    [ "$_pid" = "1" ] || [ "$_pid" = "$$" ] && continue
-    [ -d "/proc/$_pid" ] || continue
-    _tier="$(classify_pid "$_pid")"
-    [ "$_tier" = "2" ] || continue
-
-    _cmd="$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null)"
-    case "$_cmd" in
-      *GradleDaemon*|*KotlinCompileDaemon*)
-        _rss="$(awk '/^VmRSS:/{print $2; exit}' "/proc/$_pid/status" 2>/dev/null || echo 0)"
-        kill "$_pid" 2>/dev/null
-        _killed=$((_killed + 1))
-        _freed_kb=$((_freed_kb + ${_rss:-0}))
-        ;;
-    esac
-  done
-
-  if [ "$_drop_cache" -eq 1 ] && [ -w /proc/sys/vm/drop_caches ]; then
-    sync 2>/dev/null
-    printf '1\n' > /proc/sys/vm/drop_caches 2>/dev/null
-  fi
-
-  _freed_mb=$((_freed_kb / 1024))
-  log_msg "reap_daemons: stopped=$_killed freed=${_freed_mb}MB drop_cache=$_drop_cache"
-  printf 'KILLED=%d\nFREED_MB=%d\nDROP_CACHE=%d\n' "$_killed" "$_freed_mb" "$_drop_cache"
-}
-
-# ------------------------------------------------------------------------------
-# Kiểm tra màn hình bật/tắt bằng sysfs (0 fork dumpsys)
-# ------------------------------------------------------------------------------
-is_screen_on() {
-  for _bl in /sys/class/backlight/*/brightness /sys/class/leds/lcd-backlight/brightness; do
-    [ -r "$_bl" ] || continue
-    _val="$(cat "$_bl" 2>/dev/null)"
-    case "$_val" in
-      ''|*[!0-9]*) ;;
-      *) [ "$_val" -gt 0 ] && return 0 || return 1 ;;
-    esac
-  done
   return 0
 }
 
+apply_groups() {
+  CGROUP_CPUSET_OK=0; CGROUP_CPUCTL_OK=0; CGROUP_UCLAMP_OK=0; CGROUP_QUOTA_OK=0; CGROUP_BLKIO_OK=0
+  if [ -n "$CPUSET_ROOT" ] && cpuset_group "$CPUSET_ROOT/antigem_bg" "$BG_CPUS" \
+    && cpuset_group "$CPUSET_ROOT/antigem_heavy" "$HEAVY_CPUS"; then CGROUP_CPUSET_OK=1; fi
+  if [ -n "$CPUCTL_ROOT" ] && cpuctl_group "$CPUCTL_ROOT/antigem_bg" 100 1024 -1 \
+    && cpuctl_group "$CPUCTL_ROOT/antigem_heavy" "$HEAVY_UCLAMP" "$HEAVY_SHARES" "$HEAVY_QUOTA"; then CGROUP_CPUCTL_OK=1; fi
+  if [ "$IO_SUPPORTED" = "1" ] && [ "$IO_ISOLATE" = "1" ]; then
+    [ -d "$BLKIO_ROOT/antigem_bg" ] || mkdir "$BLKIO_ROOT/antigem_bg"
+    for _w in blkio.bfq.weight blkio.weight; do
+      [ -e "$BLKIO_ROOT/antigem_bg/$_w" ] && echo 100 > "$BLKIO_ROOT/antigem_bg/$_w" && CGROUP_BLKIO_OK=1
+    done
+  fi
+  UI_RESERVED_CPUS="$(compute_ui_reserved "$BG_MASK")"
+}
+
 # ------------------------------------------------------------------------------
-# Quản lý daemon siêu nhẹ
+# Xếp tiến trình vào nhóm
 # ------------------------------------------------------------------------------
-daemon_is_running() {
-  [ -f "$PID_FILE" ] || return 1
-  _dpid="$(tr -d ' \n\r' < "$PID_FILE" 2>/dev/null)"
-  case "$_dpid" in ''|*[!0-9]*) return 1 ;; esac
-  [ -d "/proc/$_dpid" ] || return 1
-  case "$(tr '\0' ' ' < "/proc/$_dpid/cmdline" 2>/dev/null)" in
-    *antigemsmooth*) return 0 ;;
+# 0 = tiến trình điều khiển (cầu nối, agent), 1 = lệnh/worker, 2 = đã thoát
+is_core() {
+  rd "/proc/$1/comm" || return 2
+  case "$R" in
+    agy_ide_bridge|agy|claude|opencode|codex|su|sshd|login) return 0 ;;
+    node|MainThread|bun) ;;   # agent viết bằng JavaScript: phải xem dòng lệnh, chỉ 1 lần giữa 2 lần quét
+    *) return 1 ;;
+  esac
+  case " $CORE_SEEN " in *" $1 "*) return 0 ;; esac
+  case "$(tr '\0' ' ' < "/proc/$1/cmdline")" in
+    *agy_ide_bridge*|*"/bin/agy "*|*"/bin/claude "*|*"/bin/opencode "*|*"/bin/codex "*) CORE_SEEN="$CORE_SEEN $1"; return 0 ;;
   esac
   return 1
 }
 
-stop_daemon() {
-  if [ -f "$PID_FILE" ]; then
-    _dpid="$(tr -d ' \n\r' < "$PID_FILE" 2>/dev/null)"
-    case "$_dpid" in
-      ''|*[!0-9]*) ;;
-      *)
-        case "$(tr '\0' ' ' < "/proc/$_dpid/cmdline" 2>/dev/null)" in
-          *antigemsmooth*)
-            kill "$_dpid" 2>/dev/null
-            sleep 1
-            kill -9 "$_dpid" 2>/dev/null
-            ;;
-        esac
-        ;;
+# put_pid <pid> <bg|heavy>
+put_pid() {
+  [ "$CGROUP_CPUSET_OK" = "1" ] && echo "$1" > "$CPUSET_ROOT/antigem_$2/cgroup.procs"
+  [ "$CGROUP_CPUCTL_OK" = "1" ] && echo "$1" > "$CPUCTL_ROOT/antigem_$2/cgroup.procs"
+  [ "$CGROUP_BLKIO_OK" = "1" ] && echo "$1" > "$BLKIO_ROOT/antigem_bg/cgroup.procs"
+  [ "$2" = "heavy" ] && [ "$OOM_GUARD" = "1" ] && rd "/proc/$1/oom_score_adj" && [ "$R" -lt 250 ] && echo 300 > "/proc/$1/oom_score_adj"
+  [ "$CGROUP_CPUSET_OK$CGROUP_CPUCTL_OK" = "11" ] || fallback_pid "$1" "$2"
+}
+
+# Máy thiếu cpuset/cpuctl: chỉnh từng tiến trình, mỗi tiến trình 1 lần cho mỗi bộ thông số
+fallback_pid() {
+  case " $FB_DONE " in *" $1 "*) return ;; esac
+  [ "${#FB_DONE}" -gt 4000 ] && FB_DONE=""
+  FB_DONE="$FB_DONE $1"
+  if [ "$2" = "heavy" ]; then _ni="$HEAVY_NICE"; _ma="$HEAVY_MASK"; else _ni=0; _ma="$BG_MASK"; fi
+  [ "$CGROUP_CPUSET_OK" = "1" ] || for _t in "/proc/$1/task/"*; do taskset -p "$_ma" "${_t##*/}" >/dev/null; done
+  [ "$CGROUP_CPUCTL_OK" = "1" ] || set_nice "$1" "$_ni"
+}
+
+# Giá trị nice ghi trong 1 file stat -> $NI
+nice_of() {
+  NI=0
+  rd "$1" || return 1
+  set -- ${R##*) }
+  NI="${17}"
+}
+
+# Đặt nice cho mọi luồng. Chỉ HẠ ưu tiên, trừ khi có tham số thứ 3: không nâng lệnh đã tự hạ bằng "nice".
+set_nice() {
+  for _t in "/proc/$1/task/"*; do
+    nice_of "$_t/stat" || continue
+    [ "$NI" -eq "$2" ] && continue
+    [ -z "$3" ] && [ "$NI" -gt "$2" ] && continue
+    renice_to "${_t##*/}" "$NI" "$2"
+  done
+}
+
+# renice của Toybox và BusyBox cộng dồn khi có -n; util-linux đặt tuyệt đối. Thử kiểu cộng dồn rồi kiểm tra lại.
+renice_to() {
+  renice -n $(($3 - $2)) -p "$1" >/dev/null
+  nice_of "/proc/$1/stat"; [ "$NI" = "$3" ] || renice -n "$3" -p "$1" >/dev/null
+}
+
+# Đọc hết danh sách PID của 1 nhóm rồi mới xử lý: vừa đọc vừa chuyển tiến trình thì có thể sót -> $PL
+pids_in() {
+  PL=""
+  [ -r "$1/cgroup.procs" ] || return
+  while read -r _l; do PL="$PL $_l"; done < "$1/cgroup.procs"
+}
+
+group_root() { if [ -d "$CPUSET_ROOT/antigem_bg" ]; then GROOT="$CPUSET_ROOT"; else GROOT="$CPUCTL_ROOT"; fi; }
+
+# PID đang nằm trong nhóm của module -> $MEMBERS
+members() {
+  group_root
+  pids_in "$GROOT/antigem_bg"; MEMBERS="$PL"
+  pids_in "$GROOT/antigem_heavy"; MEMBERS="$MEMBERS$PL"
+  [ -n "$MEMBERS" ] || MEMBERS="$(antigem_pids)"
+}
+
+in_group() {
+  while IFS=: read -r _ _ctl _path; do
+    case "$_ctl:$_path" in cpuset:/antigem_*) return 0 ;; esac
+    [ -z "$CPUSET_ROOT" ] && case "$_path" in /antigem_*) return 0 ;; esac
+  done < "/proc/$1/cgroup"
+  return 1
+}
+
+# Tiến trình AntiGem = tiến trình có thư mục gốc "/" trỏ vào chroot của AntiGem
+antigem_pids() {
+  ls -l /proc/[0-9]*/root | sed -n 's#^.*/proc/\([0-9]*\)/root -> .*/antigem.*$#\1#p'
+}
+
+# Quét toàn máy, đưa phiên AntiGem còn nằm ngoài vào nhóm
+discover() {
+  TOTAL=0; MOVED=0; CORE_SEEN=""
+  for _d in $(antigem_pids); do
+    TOTAL=$((TOTAL + 1))
+    in_group "$_d" && continue
+    is_core "$_d"
+    case $? in
+      0) put_pid "$_d" bg;    MOVED=$((MOVED + 1)) ;;
+      1) put_pid "$_d" heavy; MOVED=$((MOVED + 1)) ;;
     esac
-    rm -f "$PID_FILE" 2>/dev/null
+  done
+  # agent mở từ terminal (bash) sinh ra trong nhóm nặng: đưa về nhóm điều khiển
+  group_root; pids_in "$GROOT/antigem_heavy"
+  for _n in $PL; do
+    rd "/proc/$_n/comm" && case "$R" in agy_ide_bridge|agy|claude|opencode|codex) put_pid "$_n" bg ;; esac
+  done
+}
+
+# Lệnh mới sinh trong nhóm điều khiển -> chuyển sang nhóm nặng
+sort_new() {
+  group_root; pids_in "$GROOT/antigem_bg"
+  for _n in $PL; do
+    is_core "$_n"
+    [ $? -eq 1 ] && put_pid "$_n" heavy
+  done
+}
+
+# Xem nhóm top-app một lượt:
+# - AntiGem đang ở trên màn hình? -> $UI_PID
+# - vừa mở phiên mới? (cầu nối mới sinh luôn nằm trong top-app) -> $NEW_BR. Mỗi cầu nối chỉ gọi quét sớm 1 lần:
+#   cầu nối không chuyển nhóm được thì chờ lượt quét thường
+look_top_app() {
+  UI_PID=""; NEW_BR=0
+  pids_in "$CPUSET_ROOT/top-app"
+  for _n in $PL; do
+    rd "/proc/$_n/comm" || continue
+    case "$R" in
+      ai.antigem) [ -n "$UI_PID" ] || UI_PID="$_n" ;;
+      agy_ide_bridge) case " $BR_SEEN " in *" $_n "*) ;; *) BR_SEEN="$BR_SEEN $_n"; NEW_BR=1 ;; esac ;;
+    esac
+  done
+}
+
+# Áp lại công tắc OOM và I/O cho tiến trình đã ở trong nhóm
+sync_members() {
+  members
+  for _m in $MEMBERS; do
+    if rd "/proc/$_m/oom_score_adj"; then
+      if [ "$OOM_GUARD" != "1" ]; then
+        [ "$R" -eq 300 ] && echo 0 > "/proc/$_m/oom_score_adj"
+      elif [ "$R" -lt 250 ]; then
+        is_core "$_m"
+        [ $? -eq 1 ] && echo 300 > "/proc/$_m/oom_score_adj"
+      fi
+    fi
+    if [ "$CGROUP_BLKIO_OK" = "1" ]; then echo "$_m" > "$BLKIO_ROOT/antigem_bg/cgroup.procs"
+    elif [ "$IO_SUPPORTED" = "1" ]; then blkio_default "$_m"
+    fi
+  done
+}
+
+blkio_default() {
+  if [ -d "$BLKIO_ROOT/top" ]; then echo "$1" > "$BLKIO_ROOT/top/cgroup.procs"; else echo "$1" > "$BLKIO_ROOT/cgroup.procs"; fi
+}
+
+# Bản <= 1.2.0 đặt nice/ionice cho từng luồng; trả về mặc định (chỉ các giá trị mà bản đó dùng)
+undo_old_nice() {
+  nice_of "/proc/$1/stat" || return
+  case "$NI" in
+    4|6|8|10|12|14|16) set_nice "$1" 0 force; ionice -c 2 -n 4 -p "$1" >/dev/null ;;
+  esac
+}
+
+# ------------------------------------------------------------------------------
+# Tăng tốc màn hình, chỉ khi AntiGem đang hiện trên màn hình
+# Đo trên V2352A lúc AI trả lời: chữ ra khoảng 10 lần mỗi giây, mà GPU ngủ sau 80 ms và mất 10-17 ms để thức dậy,
+# nên gần như lần nào cũng trễ khung hình. Luồng vẽ thì bị chạy ở xung thấp vì mỗi lần chỉ có chút việc.
+# ------------------------------------------------------------------------------
+# clamp_draw <pid app> <mức CPU tối thiểu, -1 = mặc định>: luồng chính và các luồng RenderThread
+clamp_draw() {
+  _dt="$1"
+  for _t in "/proc/$1/task/"*; do
+    rd "$_t/comm" && [ "$R" = "RenderThread" ] && _dt="$_dt ${_t##*/}"
+  done
+  for _t in $_dt; do uclampset -m "$2" -p "$_t" >/dev/null; done
+}
+
+screen_boost() {
+  if [ "$UI_BOOST" != "1" ] || [ -z "$UI_PID" ]; then
+    [ -n "$BOOST_PID" ] && boost_off
+    return
   fi
-  log_msg "daemon stopped"
+  if [ "$UI_PID" != "$BOOST_PID" ]; then
+    boost_off
+    rd "$GPU_TIMER"; echo "$UI_PID ${R:-0}" > "$BOOST_FILE"
+    [ -n "$BOOST_LAST" ] || log_msg "AntiGem lên màn hình: bật tăng tốc${R:+ (GPU ngủ sau $R -> $GPU_SLEEP_MS ms)}"
+    BOOST_PID="$UI_PID"; BOOST_LAST="$(date '+%H:%M')"; _next_clamp=0
+    write_state
+  fi
+  rd "$GPU_TIMER" && [ "$R" -lt "$GPU_SLEEP_MS" ] && echo "$GPU_SLEEP_MS" > "$GPU_TIMER"
+  [ "$NOW" -lt "$_next_clamp" ] || { clamp_draw "$UI_PID" "$DRAW_MIN"; _next_clamp=$((NOW + SCAN_SEC)); }
+}
+
+boost_off() {
+  BOOST_PID=""
+  rd "$BOOST_FILE" || return
+  _bp="${R%% *}"; _gt="${R##* }"
+  rm -f "$BOOST_FILE"
+  rd "/proc/$_bp/comm" && [ "$R" = "ai.antigem" ] && clamp_draw "$_bp" -1
+  rd "$GPU_TIMER" && [ "$R" = "$GPU_SLEEP_MS" ] && [ "$_gt" -gt 0 ] && echo "$_gt" > "$GPU_TIMER"
+}
+
+# ------------------------------------------------------------------------------
+# Trả mọi thứ về mặc định
+# ------------------------------------------------------------------------------
+stock_params() {
+  BG_CPUS="$ALL_CPUS"; HEAVY_CPUS="$ALL_CPUS"; UI_RESERVED_CPUS=none; HEAVY_UCLAMP=100
+  CGROUP_CPUSET_OK=0; CGROUP_CPUCTL_OK=0; CGROUP_BLKIO_OK=0; CGROUP_UCLAMP_OK=0; CGROUP_QUOTA_OK=0
+}
+
+restore_stock() {
+  boost_off
+  # Chỉ trả nice khi chính module (hoặc bản <= 1.2.0) đã đặt: không đụng lệnh tự chạy với "nice"
+  _cnt=0; _undo=0
+  { [ -f "$OLD_NICE_FLAG" ] || [ -z "$CPUCTL_ROOT" ]; } && _undo=1
+  members
+  for _p in $MEMBERS; do
+    [ -d "/proc/$_p" ] || continue
+    [ -d "$CPUSET_ROOT/top-app" ] && echo "$_p" > "$CPUSET_ROOT/top-app/cgroup.procs"
+    [ -d "$CPUCTL_ROOT/top-app" ] && echo "$_p" > "$CPUCTL_ROOT/top-app/cgroup.procs"
+    [ -d "$BLKIO_ROOT/antigem_bg" ] && blkio_default "$_p"
+    rd "/proc/$_p/oom_score_adj" && [ "$R" -eq 300 ] && echo 0 > "/proc/$_p/oom_score_adj"
+    [ "$_undo" = "1" ] && undo_old_nice "$_p"
+    _cnt=$((_cnt + 1))
+  done
+  rm -f "$OLD_NICE_FLAG"
+  stock_params
+  write_state
+  log_msg "trả về mặc định: $_cnt tiến trình"
+}
+
+# ------------------------------------------------------------------------------
+# Gradle/Kotlin daemon còn giữ RAM sau khi build xong
+# ------------------------------------------------------------------------------
+# -> GR_PIDS, GR_CLIENT=1 nếu đang có lệnh build chạy (lệnh gradle sống suốt thời gian build)
+find_gradle() {
+  GR_PIDS=""; GR_CLIENT=0
+  members
+  for _g in $MEMBERS; do
+    rd "/proc/$_g/comm" && [ "$R" = "java" ] || continue
+    case "$(tr '\0' ' ' < "/proc/$_g/cmdline")" in
+      *GradleDaemon*|*KotlinCompileDaemon*) GR_PIDS="$GR_PIDS $_g" ;;
+      *gradle-wrapper.jar*|*GradleWrapperMain*|*GradleMain*|*gradle-cli-main*) GR_CLIENT=1 ;;
+    esac
+  done
+}
+
+# Nút "Dọn Gradle": chỉ dừng daemon đang rảnh, không đụng bản build đang chạy
+cmd_reap() {
+  detect_cgroups
+  find_gradle
+  _was=""
+  for _g in $GR_PIDS; do ticks "$_g"; _was="$_was $_g:$TK"; done
+  [ -n "$_was" ] && [ "$GR_CLIENT" = "0" ] && sleep 2
+  _killed=0; _busy=0; _kb=0
+  for _e in $_was; do
+    _g="${_e%%:*}"
+    ticks "$_g" || continue
+    if [ "$GR_CLIENT" = "1" ] || [ $((TK - ${_e#*:})) -gt 20 ]; then _busy=$((_busy + 1)); continue; fi
+    _mem="$(awk '/^VmRSS:|^VmSwap:/{s+=$2} END{print s+0}' "/proc/$_g/status")"
+    kill "$_g" && { _killed=$((_killed + 1)); _kb=$((_kb + _mem)); }
+  done
+  log_msg "dọn Gradle: dừng $_killed, đang build giữ lại $_busy, trả lại $((_kb / 1024)) MB (RAM+swap)"
+  echo "KILLED=$_killed"; echo "BUSY=$_busy"; echo "FREED_MB=$((_kb / 1024))"
+}
+
+# Tự dọn (daemon gọi mỗi lần quét): dừng khi không có lệnh build và CPU < 2% liên tục đủ REAP_IDLE_MIN phút
+auto_reap() {
+  find_gradle
+  _tab=""
+  for _g in $GR_PIDS; do
+    ticks "$_g" || continue
+    _e="${GR_TAB#* $_g:}"
+    if [ "$_e" = "$GR_TAB" ]; then
+      _since="$NOW"
+    else
+      _e="${_e%% *}"; _since="${_e#*:}"
+      { [ "$GR_CLIENT" = "1" ] || [ $((TK - ${_e%%:*})) -gt $(((NOW - GR_LAST) * 2 + 5)) ]; } && _since="$NOW"
+    fi
+    if [ $((NOW - _since)) -ge $((REAP_IDLE_MIN * 60)) ]; then
+      kill "$_g"; log_msg "tự dọn: dừng Gradle/Kotlin daemon $_g, đã rảnh $(((NOW - _since) / 60)) phút"
+    else
+      _tab="$_tab $_g:$TK:$_since"
+    fi
+  done
+  GR_TAB="$_tab "; GR_LAST="$NOW"
+}
+
+# ------------------------------------------------------------------------------
+# Daemon
+# ------------------------------------------------------------------------------
+is_screen_on() {
+  for _bl in /sys/class/backlight/*/brightness /sys/class/leds/lcd-backlight/brightness; do
+    rd "$_bl" || continue
+    [ "$R" -gt 0 ]; return
+  done
+  return 0
+}
+
+# -> $DPID
+daemon_is_running() {
+  rd "$PID_FILE" || return 1
+  DPID="$R"
+  case "$DPID" in *[!0-9]*) return 1 ;; esac
+  [ -r "/proc/$DPID/cmdline" ] || return 1
+  case "$(tr '\0' ' ' < "/proc/$DPID/cmdline")" in *antigemsmooth*_daemon*) return 0 ;; esac
+  return 1
+}
+
+stop_daemon() {
+  if daemon_is_running; then
+    kill "$DPID"; sleep 1
+    [ -d "/proc/$DPID" ] && kill -9 "$DPID"
+    log_msg "daemon đã dừng"
+  fi
+  boost_off   # daemon tự trả lại khi dừng; đây là phòng khi nó bị tắt đột ngột
+  rm -f "$PID_FILE"
+}
+
+spawn_daemon() {
+  if command -v setsid >/dev/null; then setsid sh "$0" _daemon </dev/null >/dev/null 2>&1 &
+  else nohup sh "$0" _daemon </dev/null >/dev/null 2>&1 &
+  fi
+}
+
+# Bật từ WebUI thì daemon nằm trong nhóm tiến trình của app quản lý root: rời app vài giây là Android
+# đóng băng cả nhóm, vuốt tắt app là giết cả nhóm. Chuyển ra nhóm gốc, giống ksud làm với service.sh.
+leave_app_group() {
+  for _root in /sys/fs/cgroup /acct /dev/cg2_bpf /dev/memcg/apps; do
+    [ -e "$_root/cgroup.procs" ] && echo "$$" > "$_root/cgroup.procs"
+  done
 }
 
 daemon_loop() {
   exec </dev/null >/dev/null 2>&1
-  printf '%s\n' "$$" > "$PID_FILE"
-  isolate_self_daemon
-  log_msg "daemon started (pid=$$, ver=$MOD_VER, renice=$RENICE_MODE)"
+  leave_app_group
+  daemon_is_running && [ "$DPID" != "$$" ] && exit 0
+  echo "$$" > "$PID_FILE"
+  _sl=""
+  trap '' HUP
+  trap 'kill $_sl; boost_off; rd "$PID_FILE"; [ "$R" = "$$" ] && rm -f "$PID_FILE"; exit 0' TERM INT
 
-  _cur_therm="normal"
-  _last_eff=""
-  _idle_gradle_sec=0
-  _force_next=1
+  detect_cgroups; detect_topology; boost_off
+  # Chính daemon cũng nằm trong nhóm nền của Android
+  for _root in "$CPUSET_ROOT" "$CPUCTL_ROOT"; do
+    [ -d "$_root/background" ] && echo "$$" > "$_root/background/cgroup.procs"
+  done
+  log_msg "daemon khởi động (pid=$$, ver=$MOD_VER)"
 
-  trap '_force_next=0' USR1 HUP
-  trap 'rm -f "$PID_FILE"; release_lock; log_msg "daemon exit"; exit 0' TERM INT
-
-  while true; do
+  TOTAL=0; GR_TAB=""; GR_LAST=0; BR_SEEN=""; BOOST_LAST=""
+  _applied=""; _next_scan=0
+  while :; do
+    rd "$PID_FILE"; [ "$R" = "$$" ] || exit 0   # đã có daemon khác thay thế
     load_config
-    if [ "$ENABLED" != "1" ] || [ "$PROFILE" = "stock" ]; then
-      acquire_lock && { restore_stock_internal; release_lock; }
-      rm -f "$PID_FILE" 2>/dev/null
-      exit 0
+    if is_off; then restore_stock; rm -f "$PID_FILE"; exit 0; fi
+
+    now; resolve_params
+    if [ "$PARAMS" != "$_applied" ]; then
+      FB_DONE=""; apply_groups; sync_members; write_state
+      _applied="$PARAMS"
+      log_msg "chế độ $PROFILE: điều khiển dùng nhân $BG_CPUS, lệnh nặng dùng nhân $HEAVY_CPUS và tối đa $HEAVY_UCLAMP% xung"
     fi
 
-    detect_topology
-    resolve_profile_params "$_cur_therm"
-
-    if [ "$EFFECTIVE_PROFILE" != "$_last_eff" ] || [ "$THERMAL_STATE" != "$_cur_therm" ]; then
-      _force_next=1
-      if [ -n "$_last_eff" ] && [ "$THERMAL_STATE" != "$_cur_therm" ]; then
-        log_msg "thermal shift: $_cur_therm -> $THERMAL_STATE (batt=${TEMP_BATT_C}C skin=${TEMP_SKIN_C}C cpu=${TEMP_CPU_C}C, eff=$EFFECTIVE_PROFILE)"
+    sort_new; look_top_app
+    is_screen_on && _on=1 || _on=0
+    [ "$_on" = "1" ] && screen_boost   # tắt màn hình thì giữ nguyên, để mở khóa là có ngay
+    if [ "$NOW" -ge "$_next_scan" ] || [ "$NEW_BR" = "1" ]; then
+      apply_groups   # phòng khi hệ thống hoặc module khác đổi/xóa nhóm
+      discover
+      [ "$MOVED" -gt 0 ] && log_msg "đưa $MOVED tiến trình vào nhóm (tổng $TOTAL)"
+      if [ -f "$OLD_NICE_FLAG" ] && [ "$CGROUP_CPUCTL_OK" = "1" ]; then
+        members; for _p in $MEMBERS; do undo_old_nice "$_p"; done
+        rm -f "$OLD_NICE_FLAG"
       fi
+      [ "$AUTO_REAP_GRADLE" = "1" ] && auto_reap
+      [ "$_on" = "1" ] && _next_scan=$((NOW + SCAN_SEC)) || _next_scan=$((NOW + SCAN_SEC * 4))
     fi
 
-    apply_once "$_force_next" "$_cur_therm"
-    _cur_therm="$THERMAL_STATE"
-    _last_eff="$EFFECTIVE_PROFILE"
-    _force_next=0
-
-    _total_ch=0
-    if [ -f "$STATE_FILE" ]; then
-      . "$STATE_FILE"
-      _total_ch=$(( ${LAST_CORE_CNT:-0} + ${LAST_HEAVY_CNT:-0} ))
-    fi
-
-    if [ "$_total_ch" -eq 0 ]; then
-      _sleep_s=12
-    elif is_screen_on; then
-      _sleep_s="$POLL_SEC"
-    else
-      _sleep_s=8
-    fi
-
-    if [ "$AUTO_REAP_GRADLE" = "1" ] && [ "$_total_ch" -gt 0 ]; then
-      _mem_tot=0; _mem_av=0
-      while IFS=': ' read -r _mk _mv _; do
-        case "$_mk" in
-          MemTotal)     _mem_tot="$_mv" ;;
-          MemAvailable) _mem_av="$_mv" ;;
-        esac
-      done < /proc/meminfo 2>/dev/null
-      if [ "$_mem_tot" -gt 0 ] && [ $((_mem_av * 100 / _mem_tot)) -lt 25 ]; then
-        _idle_gradle_sec=$((_idle_gradle_sec + _sleep_s))
-        _lim_sec=$(( ${REAP_IDLE_MIN:-10} * 60 ))
-        if [ "$_idle_gradle_sec" -ge "$_lim_sec" ]; then
-          reap_daemons >/dev/null 2>&1
-          _idle_gradle_sec=0
-        fi
-      else
-        _idle_gradle_sec=0
-      fi
-    fi
-
-    sleep "$_sleep_s"
+    if [ "$_on" = "0" ]; then _s=15; elif [ "$TOTAL" -eq 0 ]; then _s=5; else _s="$POLL_SEC"; fi
+    sleep "$_s" & _sl=$!
+    wait "$_sl"
   done
 }
 
-start_daemon() {
-  load_config
-  if [ "$ENABLED" != "1" ] || [ "$PROFILE" = "stock" ]; then
-    stop_daemon
-    acquire_lock && { restore_stock_internal; release_lock; }
-    return 0
-  fi
-
-  if daemon_is_running; then
-    apply_once 1
-    _dpid="$(tr -d ' \n\r' < "$PID_FILE" 2>/dev/null)"
-    kill -USR1 "$_dpid" 2>/dev/null
-    return 0
-  fi
-
-  stop_daemon
-  apply_once 1
-  if command -v setsid >/dev/null 2>&1; then
-    setsid sh "$0" _daemon </dev/null >/dev/null 2>&1 &
-  else
-    nohup sh "$0" _daemon </dev/null >/dev/null 2>&1 &
-  fi
-  sleep 1
+# Áp dụng cấu hình ngay (WebUI, nút Action, lúc khởi động)
+apply_now() {
+  load_config; detect_topology; detect_cgroups
+  if is_off; then stop_daemon; restore_stock; return; fi
+  BOOST_LAST=""
+  daemon_is_running && [ -f "$STATE_FILE" ] && . "$STATE_FILE"
+  resolve_params; apply_groups; discover; sort_new; sync_members; write_state
+  daemon_is_running || { spawn_daemon; sleep 1; }
 }
 
 # ------------------------------------------------------------------------------
-# Thu thập dữ liệu tiến trình 1 lượt duy nhất (dùng chung cho status / procs / bundle)
-# Format PROC_LINES: PID|TIER|COMM|RSS_MB|NICE|CPUS_ALLOWED|CG_CPUSET|CG_CPU|ISOLATED
+# Trạng thái cho WebUI
 # ------------------------------------------------------------------------------
-collect_procs_once() {
-  _ui_pid=""
-  _core_cnt=0; _hv_cnt=0; _iso_cnt=0
-  _rss_kb=0; _gr_cnt=0; _gr_kb=0
-  _proc_lines=""
-
-  for _pid in $(list_candidate_pids); do
-    [ "$_pid" = "1" ] || [ "$_pid" = "$$" ] && continue
-    [ -d "/proc/$_pid" ] || continue
-    _tier="$(classify_pid "$_pid")"
-    [ "$_tier" = "0" ] && continue
-
-    _comm="$(cat "/proc/$_pid/comm" 2>/dev/null | tr '|' '_')"
-    _ni="$(read_stat_nice "/proc/$_pid/stat" 2>/dev/null || echo 0)"
-    _st_pair="$(awk '/^VmRSS:/{r=$2} /^Cpus_allowed_list:/{c=$2} END{printf "%d %s", r+0, (c==""?"?":c)}' "/proc/$_pid/status" 2>/dev/null)"
-    _prss="${_st_pair%% *}"
-    _cpus_al="${_st_pair#* }"
-    [ -z "$_prss" ] && _prss=0
-
-    _cg_pair="$(awk -F: '$2=="cpuset"{cs=$3} $2=="cpu"{cp=$3} END{printf "%s %s", (cs==""?"/":cs), (cp==""?"/":cp)}' "/proc/$_pid/cgroup" 2>/dev/null)"
-    _cg_cs="${_cg_pair%% *}"
-    _cg_cp="${_cg_pair#* }"
-
-    if [ "$_tier" = "9" ]; then
-      _ui_pid="$_pid"
-      _iso=9
-    else
-      [ "$_tier" = "1" ] && _core_cnt=$((_core_cnt + 1)) || _hv_cnt=$((_hv_cnt + 1))
-      _iso=0
-      case "$_cg_cs $_cg_cp" in
-        *antigem_bg*|*antigem_heavy*|*/background*)
-          _iso=1
-          _iso_cnt=$((_iso_cnt + 1))
-          ;;
-      esac
-      _rss_kb=$((_rss_kb + _prss))
-      if [ "$_tier" = "2" ]; then
-        _pcmd="$(tr '\0' ' ' < "/proc/$_pid/cmdline" 2>/dev/null)"
-        case "$_pcmd" in
-          *GradleDaemon*|*KotlinCompileDaemon*)
-            _gr_cnt=$((_gr_cnt + 1))
-            _gr_kb=$((_gr_kb + _prss))
-            ;;
-        esac
-      fi
-    fi
-
-    _line="${_pid}|${_tier}|${_comm:-?}|$((_prss / 1024))|${_ni:-0}|${_cpus_al:-?}|${_cg_cs:-/}|${_cg_cp:-/}|${_iso}"
-    _proc_lines="${_proc_lines}${_line}
-"
+# Dòng 1: SUM|core|heavy|cách_ly|rss|swap|số_gradle|MB_gradle|pid_app
+# Dòng sau: PID|TIER|COMM|RSS_MB|NICE|CPUS|CPUSET|CPU|CÁCH_LY|SWAP_MB   (TIER: 9 app, 1 điều khiển, 2 nặng)
+list_procs() {
+  _ui="$(pidof ai.antigem)"; _ui="${_ui%% *}"; _f=""
+  for _p in $_ui $(antigem_pids); do
+    rd "/proc/$_p/comm" || continue
+    _f="$_f /proc/$_p/status /proc/$_p/stat /proc/$_p/cgroup"
+    [ "$R" = "java" ] && _f="$_f /proc/$_p/cmdline /proc/$_p/comm"
   done
-}
-
-emit_status_kv() {
-  load_config
-  detect_topology
-  _prev_th="normal"
-  [ -f "$STATE_FILE" ] && . "$STATE_FILE" && _prev_th="${THERMAL_STATE:-normal}"
-  resolve_profile_params "$_prev_th"
-
-  _d_run=0; _d_pid=0
-  if daemon_is_running; then
-    _d_run=1
-    _d_pid="$(tr -d ' \n\r' < "$PID_FILE" 2>/dev/null)"
-  fi
-
-  _brand="$(getprop ro.product.brand 2>/dev/null)"
-  _model="$(getprop ro.product.model 2>/dev/null)"
-  _soc="$(cat /sys/devices/soc0/machine 2>/dev/null || getprop ro.soc.model 2>/dev/null)"
-  _kver="$(uname -r 2>/dev/null)"
-
-  _mt=0; _ma=0; _st=0; _sf=0
-  while IFS=': ' read -r _k _v _; do
-    case "$_k" in
-      MemTotal)     _mt="$_v" ;;
-      MemAvailable) _ma="$_v" ;;
-      SwapTotal)    _st="$_v" ;;
-      SwapFree)     _sf="$_v" ;;
-    esac
-  done < /proc/meminfo 2>/dev/null
-
-  _freqs=""
-  _i=0
-  while [ "$_i" -lt "${NCPU:-8}" ]; do
-    _cf="$(cat "/sys/devices/system/cpu/cpu$_i/cpufreq/scaling_cur_freq" 2>/dev/null || echo 0)"
-    _mf="$(cat "/sys/devices/system/cpu/cpu$_i/cpufreq/cpuinfo_max_freq" 2>/dev/null || echo 1)"
-    _freqs="${_freqs:+${_freqs},}${_i}:$(( ${_cf:-0} / 1000 ))/$(( ${_mf:-1} / 1000 ))"
-    _i=$((_i + 1))
-  done
-
-  _q_bg_pct=0; _q_hv_pct=0
-  [ "${BG_QUOTA:-0}" -gt 0 ] 2>/dev/null && _q_bg_pct=$((BG_QUOTA / 1000))
-  [ "${HEAVY_QUOTA:-0}" -gt 0 ] 2>/dev/null && _q_hv_pct=$((HEAVY_QUOTA / 1000))
-
-  cat <<EOF
-MOD_VER=$MOD_VER
-DAEMON_RUNNING=$_d_run
-DAEMON_PID=$_d_pid
-ENABLED=$ENABLED
-PROFILE=$PROFILE
-EFFECTIVE_PROFILE=$EFFECTIVE_PROFILE
-THERMAL_STATE=$THERMAL_STATE
-DEVICE=${_brand:-Android} ${_model:-Phone}
-SOC=${_soc:-ARM64}
-KERNEL=${_kver:-unknown}
-NCPU=$NCPU
-LITTLE_CPUS=$LITTLE_CPUS
-MID_CPUS=${MID_CPUS:-none}
-PRIME_CPUS=${PRIME_CPUS:-none}
-BG_CPUS=$BG_CPUS
-HEAVY_CPUS=$HEAVY_CPUS
-UI_RESERVED_CPUS=$UI_RESERVED_CPUS
-BG_UCLAMP=$BG_UCLAMP
-HEAVY_UCLAMP=$HEAVY_UCLAMP
-BG_QUOTA_PCT=$_q_bg_pct
-HEAVY_QUOTA_PCT=$_q_hv_pct
-BG_NICE=$BG_NICE
-HEAVY_NICE=$HEAVY_NICE
-CGROUP_CPUSET_OK=${CGROUP_CPUSET_OK:-0}
-CGROUP_CPUCTL_OK=${CGROUP_CPUCTL_OK:-0}
-CGROUP_BLKIO_OK=${CGROUP_BLKIO_OK:-0}
-CGROUP_UCLAMP_OK=${CGROUP_UCLAMP_OK:-0}
-CGROUP_QUOTA_OK=${CGROUP_QUOTA_OK:-0}
-TEMP_BATT_10=$TEMP_BATT_10
-TEMP_SKIN_C=$TEMP_SKIN_C
-TEMP_CPU_C=$TEMP_CPU_C
-MEM_TOTAL_MB=$((_mt / 1024))
-MEM_AVAIL_MB=$((_ma / 1024))
-SWAP_TOTAL_MB=$((_st / 1024))
-SWAP_USED_MB=$(( (_st - _sf) / 1024 ))
-ANTIGEM_UI_PID=${_ui_pid:-0}
-ANTIGEM_CHROOT_TOTAL=$((_core_cnt + _hv_cnt))
-ANTIGEM_CORE_CNT=$_core_cnt
-ANTIGEM_HEAVY_CNT=$_hv_cnt
-ANTIGEM_ISOLATED_CNT=$_iso_cnt
-ANTIGEM_RSS_MB=$((_rss_kb / 1024))
-GRADLE_CNT=$_gr_cnt
-GRADLE_RSS_MB=$((_gr_kb / 1024))
-CPU_FREQ_LIST=$_freqs
-THERMAL_GUARD=$THERMAL_GUARD
-THERM_BATT_C=$THERM_BATT_C
-THERM_SKIN_C=$THERM_SKIN_C
-THERM_CPU_C=$THERM_CPU_C
-CUSTOM_UCLAMP=$CUSTOM_UCLAMP
-QUOTA_ENABLE=$QUOTA_ENABLE
-IO_ISOLATE=$IO_ISOLATE
-OOM_GUARD=$OOM_GUARD
-PROTECT_UI=$PROTECT_UI
-AUTO_REAP_GRADLE=$AUTO_REAP_GRADLE
-REAP_IDLE_MIN=$REAP_IDLE_MIN
-POLL_SEC=$POLL_SEC
-LANG_UI=$LANG_UI
-EOF
+  cat /dev/null $_f | tr '\0' ' ' | awk -v ui="$_ui" '
+    function done_one(   tier, iso) {
+      if (pid == "") return
+      gsub(/[|<>&"]/, "_", name); gsub(/\047/, "_", name)
+      if (pid == ui) { tier = 9; iso = 9 }
+      else {
+        iso = (cs ~ /^\/antigem_/ || cp ~ /^\/antigem_/) ? 1 : 0
+        if (cs == "/antigem_heavy" || cp == "/antigem_heavy") tier = 2
+        else if (iso || name ~ /^(agy_ide_bridge|agy|claude|opencode|codex|su)$/) tier = 1
+        else tier = 2
+        if (tier == 1) core++; else heavy++
+        niso += iso; rss += r; swap += w
+        if (gradle) { gn++; gm += r + w }
+      }
+      line[++n] = pid "|" tier "|" name "|" int(r / 1024) "|" ni "|" cpus "|" (cs == "" ? "/" : cs) "|" (cp == "" ? "/" : cp) "|" iso "|" int(w / 1024)
+      pid = ""
+    }
+    /^Name:/ { done_one(); name = $0; sub(/^Name:[ \t]*/, "", name); r = w = ni = gradle = 0; cpus = "?"; cs = cp = ""; next }
+    /^Pid:/ { pid = $2; next }
+    /^VmRSS:/ { r = $2; next }
+    /^VmSwap:/ { w = $2; next }
+    /^Cpus_allowed_list:/ { cpus = $2; next }
+    /^[0-9]+ \(/ { s = $0; sub(/^.*\) /, "", s); split(s, a, " "); ni = a[17]; next }
+    /^[0-9]+:cpuset:/ { cs = $0; sub(/^[0-9]+:cpuset:/, "", cs); next }
+    /^[0-9]+:cpu[,:]/ { cp = $0; sub(/^[0-9]+:[^:]*:/, "", cp); next }
+    /GradleDaemon|KotlinCompileDaemon/ { gradle = 1 }
+    END {
+      done_one()
+      printf "SUM|%d|%d|%d|%d|%d|%d|%d|%s\n", core, heavy, niso, rss / 1024, swap / 1024, gn, gm / 1024, (ui == "" ? 0 : ui)
+      for (i = 1; i <= n; i++) print line[i]
+    }'
 }
 
 cmd_status() {
-  collect_procs_once
-  emit_status_kv
+  load_config; detect_topology; detect_cgroups; find_sensors; read_temps
+  PROCS="$(list_procs)"
+  _run=0; _dp=0; BOOST_LAST=""
+  if is_off; then stock_params
+  else
+    resolve_params
+    UI_RESERVED_CPUS="$(compute_ui_reserved "$BG_MASK")"
+    CGROUP_CPUSET_OK=0; CGROUP_CPUCTL_OK=0; CGROUP_BLKIO_OK=0; CGROUP_UCLAMP_OK=0; CGROUP_QUOTA_OK=0
+  fi
+  if daemon_is_running; then _run=1; _dp="$DPID"; [ -f "$STATE_FILE" ] && . "$STATE_FILE"; fi
+  _quota_sup=0; [ -n "$CPUCTL_ROOT" ] && [ -e "$CPUCTL_ROOT/antigem_heavy/cpu.cfs_quota_us" ] && _quota_sup=1
+
+  _mt=0; _ma=0; _st=0; _sf=0
+  while IFS=': ' read -r _k _v _; do
+    case "$_k" in MemTotal) _mt="$_v" ;; MemAvailable) _ma="$_v" ;; SwapTotal) _st="$_v" ;; SwapFree) _sf="$_v"; break ;; esac
+  done < /proc/meminfo
+
+  _freqs=""; _i=0
+  while [ "$_i" -lt "${NCPU:-8}" ]; do
+    _d="/sys/devices/system/cpu/cpu$_i/cpufreq"
+    rd "$_d/scaling_cur_freq"; _cf="${R:-0}"; rd "$_d/cpuinfo_max_freq"; _mf="${R:-1000}"
+    _freqs="$_freqs${_freqs:+,}$_i:$((_cf / 1000))/$((_mf / 1000))"
+    _i=$((_i + 1))
+  done
+  rd /sys/devices/soc0/machine; _soc="${R:-$(getprop ro.soc.model)}"
+  rd /proc/sys/kernel/osrelease; _kver="$R"
+
+  echo "MOD_VER=$MOD_VER"
+  echo "DAEMON_RUNNING=$_run"; echo "DAEMON_PID=$_dp"
+  echo "DEVICE=$(getprop ro.product.brand) $(getprop ro.product.model)"; echo "SOC=${_soc:-ARM64}"; echo "KERNEL=$_kver"
+  echo "NCPU=$NCPU"
+  for _k in $CFG_KEYS $STATE_KEYS; do eval "echo \"$_k=\$$_k\""; done
+  echo "QUOTA_SUPPORTED=$_quota_sup"; echo "IO_SUPPORTED=$IO_SUPPORTED"
+  echo "TEMP_BATT_10=$TEMP_BATT_10"; echo "TEMP_SKIN_C=$((TEMP_SKIN_10 / 10))"; echo "TEMP_CPU_C=$((TEMP_CPU_10 / 10))"
+  echo "MEM_TOTAL_MB=$((_mt / 1024))"; echo "MEM_AVAIL_MB=$((_ma / 1024))"
+  echo "SWAP_TOTAL_MB=$((_st / 1024))"; echo "SWAP_USED_MB=$(((_st - _sf) / 1024))"
+  echo "CPU_FREQ_LIST=$_freqs"
+
+  _old_ifs="$IFS"; IFS='|'; set -- ${PROCS%%
+*}; IFS="$_old_ifs"
+  echo "ANTIGEM_CORE_CNT=${2:-0}"; echo "ANTIGEM_HEAVY_CNT=${3:-0}"; echo "ANTIGEM_CHROOT_TOTAL=$((${2:-0} + ${3:-0}))"
+  echo "ANTIGEM_ISOLATED_CNT=${4:-0}"; echo "ANTIGEM_RSS_MB=${5:-0}"; echo "ANTIGEM_SWAP_MB=${6:-0}"
+  echo "GRADLE_CNT=${7:-0}"; echo "GRADLE_MB=${8:-0}"; echo "ANTIGEM_UI_PID=${9:-0}"
 }
 
-cmd_procs() {
-  collect_procs_once
-  printf '%s' "$_proc_lines"
+print_procs() {
+  case "$PROCS" in *"
+"*) echo "${PROCS#*
+}" ;; esac
 }
 
 cmd_bundle() {
-  collect_procs_once
-  emit_status_kv
+  cmd_status
   echo "===PROCS==="
-  printf '%s' "$_proc_lines"
+  print_procs
   echo "===LOGS==="
-  tail -n 60 "$LOG_FILE" 2>/dev/null || echo "(Chua co nhat ky)"
+  tail -n 60 "$LOG_FILE" || echo "(Chưa có nhật ký)"
 }
 
 # ------------------------------------------------------------------------------
-# Cập nhật 1 khóa cấu hình từ WebUI (có kiểm tra đầu vào chặt chẽ)
+# Lệnh từ WebUI / nút Action
 # ------------------------------------------------------------------------------
 cmd_set() {
-  _key="$1"; _val="$2"
   load_config
-  case "$_key" in
-    ENABLED|THERMAL_GUARD|QUOTA_ENABLE|IO_ISOLATE|OOM_GUARD|PROTECT_UI|AUTO_REAP_GRADLE)
-      case "$_val" in 0|1) ;; *) echo "ERR=INVALID_BOOL"; return 1 ;; esac
-      eval "$_key=$_val"
-      ;;
+  case "$1" in
+    ENABLED|UI_BOOST|QUOTA_ENABLE|IO_ISOLATE|OOM_GUARD|AUTO_REAP_GRADLE)
+      case "$2" in 0|1) ;; *) echo "ERR=INVALID_BOOL"; return 1 ;; esac ;;
     PROFILE)
-      case "$_val" in cool|balanced|smooth_build|stock) PROFILE="$_val" ;; *) echo "ERR=INVALID_PROFILE"; return 1 ;; esac
-      ;;
+      case "$2" in cool|balanced|smooth_build|stock) ;; *) echo "ERR=INVALID_PROFILE"; return 1 ;; esac ;;
     LANG_UI)
-      case "$_val" in auto|vi|en) LANG_UI="$_val" ;; *) echo "ERR=INVALID_LANG"; return 1 ;; esac
-      ;;
-    THERM_BATT_C)
-      case "$_val" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
-      [ "$_val" -ge 34 ] && [ "$_val" -le 48 ] || { echo "ERR=RANGE"; return 1; }
-      THERM_BATT_C="$_val"
-      ;;
-    THERM_SKIN_C)
-      case "$_val" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
-      [ "$_val" -ge 37 ] && [ "$_val" -le 56 ] || { echo "ERR=RANGE"; return 1; }
-      THERM_SKIN_C="$_val"
-      ;;
-    THERM_CPU_C)
-      case "$_val" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
-      [ "$_val" -ge 55 ] && [ "$_val" -le 90 ] || { echo "ERR=RANGE"; return 1; }
-      THERM_CPU_C="$_val"
-      ;;
-    CUSTOM_UCLAMP)
-      case "$_val" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
-      if [ "$_val" -eq 0 ] || { [ "$_val" -ge 25 ] && [ "$_val" -le 95 ]; }; then
-        CUSTOM_UCLAMP="$_val"
-      else
-        echo "ERR=RANGE"; return 1
-      fi
-      ;;
-    POLL_SEC)
-      case "$_val" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
-      [ "$_val" -ge 2 ] && [ "$_val" -le 15 ] || { echo "ERR=RANGE"; return 1; }
-      POLL_SEC="$_val"
-      ;;
-    REAP_IDLE_MIN)
-      case "$_val" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
-      [ "$_val" -ge 3 ] && [ "$_val" -le 60 ] || { echo "ERR=RANGE"; return 1; }
-      REAP_IDLE_MIN="$_val"
-      ;;
-    *)
-      echo "ERR=UNKNOWN_KEY"
-      return 1
-      ;;
+      case "$2" in auto|vi|en) ;; *) echo "ERR=INVALID_LANG"; return 1 ;; esac ;;
+    CUSTOM_UCLAMP) [ "$2" = "0" ] || check_range "$2" 25 95 || return 1 ;;
+    POLL_SEC)      check_range "$2" 2 15 || return 1 ;;
+    REAP_IDLE_MIN) check_range "$2" 3 60 || return 1 ;;
+    *) echo "ERR=UNKNOWN_KEY"; return 1 ;;
   esac
-
+  eval "$1=\$2"
   save_config
-  if [ "$_key" != "LANG_UI" ]; then
-    start_daemon
-  fi
+  [ "$1" = "LANG_UI" ] || apply_now
   echo "OK=1"
 }
 
-# ------------------------------------------------------------------------------
-# Nút Action nhanh (SukiSU Nova / KernelSU / Magisk)
-# ------------------------------------------------------------------------------
-cmd_quick_boost() {
-  echo "============================================"
-  echo "  AntiGem Smooth & Cool Guard v$MOD_VER"
-  echo "============================================"
-  load_config
-  if [ "$ENABLED" != "1" ]; then
-    ENABLED=1
-    save_config
-  fi
-  start_daemon
-
-  read_temps
-  [ -f "$STATE_FILE" ] && . "$STATE_FILE"
-  echo "- Che do hieu luc : ${EFFECTIVE_PROFILE:-$PROFILE}"
-  echo "- Trang thai nhiet: ${THERMAL_STATE:-normal} (Pin $((TEMP_BATT_10 / 10)).$((TEMP_BATT_10 % 10))C | Vo ${TEMP_SKIN_C}C | CPU ${TEMP_CPU_C}C)"
-  echo "- CPU cho AntiGem : Core=${BG_CPUS:-?} | Heavy=${HEAVY_CPUS:-?}"
-  echo "- CPU rieng cho UI: ${UI_RESERVED_CPUS:-?}"
-  echo "- Gioi han uclamp : Core=${BG_UCLAMP:-?}% | Heavy=${HEAVY_UCLAMP:-?}%"
-  echo "- Do uu tien nice : Core=+${BG_NICE:-?} | Heavy=+${HEAVY_NICE:-?}"
-  echo "- Tien trinh chroot: Core=${LAST_CORE_CNT:-0} | Heavy=${LAST_HEAVY_CNT:-0}"
-  echo "- Daemon bao ve   : $(daemon_is_running && echo 'DANG CHAY' || echo 'DA DUNG')"
-  echo "- Tac gia / GitHub: @huyzxr · github.com/huyzxr/AntiGem-Smooth"
-  echo "============================================"
-  echo "Da ap dung xong! Mo WebUI de tuy chinh chi tiet."
+check_range() {
+  case "$1" in ''|*[!0-9]*) echo "ERR=INVALID_NUM"; return 1 ;; esac
+  [ "$1" -ge "$2" ] && [ "$1" -le "$3" ] || { echo "ERR=RANGE"; return 1; }
 }
 
-# ------------------------------------------------------------------------------
-# Điều phối lệnh chính
-# ------------------------------------------------------------------------------
+cmd_quick_boost() {
+  load_config
+  [ "$ENABLED" = "1" ] || { ENABLED=1; save_config; }
+  apply_now
+  echo "============================================"
+  echo "  AntiGem Smooth v$MOD_VER"
+  echo "============================================"
+  echo "- Chế độ đang áp dụng : $PROFILE"
+  echo "- Nhân cho AntiGem    : điều khiển $BG_CPUS, lệnh nặng $HEAVY_CPUS (tối đa $HEAVY_UCLAMP% xung)"
+  echo "- Tăng tốc màn hình   : $([ "$UI_BOOST" = 1 ] && echo 'bật, tự chạy khi mở AntiGem' || echo 'tắt')"
+  echo "- Nhân dành cho UI    : $UI_RESERVED_CPUS"
+  echo "- Dịch vụ nền         : $(daemon_is_running && echo 'đang chạy' || echo 'đã dừng')"
+  echo "============================================"
+}
+
 case "${1:-status}" in
-  _daemon)        daemon_loop ;;
-  start)          start_daemon ;;
-  stop)           stop_daemon ;;
-  restart)        stop_daemon; start_daemon ;;
-  apply)          start_daemon ;;
-  restore_stock)  stop_daemon; acquire_lock && { restore_stock_internal; release_lock; } ;;
-  reap_daemons)   shift; reap_daemons "$@" ;;
-  quick_boost)    cmd_quick_boost ;;
-  status)         cmd_status ;;
-  procs)          cmd_procs ;;
-  bundle)         cmd_bundle ;;
-  logs)           tail -n 60 "$LOG_FILE" 2>/dev/null || echo "(Chưa có nhật ký)" ;;
-  clear_logs)     : > "$LOG_FILE" 2>/dev/null; echo "OK=1" ;;
-  set)            cmd_set "$2" "$3" ;;
+  _daemon|start|stop|restart|apply|restore_stock|reap_daemons|quick_boost|status|procs|bundle|logs|clear_logs|set) exec 2>/dev/null ;;
   *)
     echo "Usage: $0 {start|stop|restart|apply|restore_stock|reap_daemons|quick_boost|status|procs|bundle|logs|clear_logs|set <K> <V>}"
-    exit 1
-    ;;
+    exit 1 ;;
+esac
+case "${1:-status}" in
+  _daemon)       daemon_loop ;;
+  start|apply)   apply_now ;;
+  stop)          stop_daemon ;;
+  restart)       stop_daemon; apply_now ;;
+  restore_stock) stop_daemon; detect_topology; detect_cgroups; restore_stock ;;
+  reap_daemons)  cmd_reap ;;
+  quick_boost)   cmd_quick_boost ;;
+  status)        cmd_status ;;
+  procs)         PROCS="$(list_procs)"; print_procs ;;
+  bundle)        cmd_bundle ;;
+  logs)          tail -n 60 "$LOG_FILE" || echo "(Chưa có nhật ký)" ;;
+  clear_logs)    : > "$LOG_FILE"; echo "OK=1" ;;
+  set)           cmd_set "$2" "$3" ;;
 esac

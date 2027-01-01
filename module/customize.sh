@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# customize.sh — Trình cài đặt AntiGem Smooth & Cool Guard (@huyzxr)
+# customize.sh — Trình cài đặt AntiGem Smooth (@huyzxr)
 
 VER="$(grep '^version=' "$MODPATH/module.prop" 2>/dev/null | head -n 1 | cut -d= -f2)"
 
@@ -20,7 +20,7 @@ t() {
 }
 
 ui_print "================================================"
-ui_print "  AntiGem Smooth & Cool Guard v$VER"
+ui_print "  AntiGem Smooth v$VER"
 ui_print "  Author: @huyzxr · github.com/huyzxr/AntiGem-Smooth"
 ui_print "  SukiSU Nova · KernelSU · APatch · Magisk"
 ui_print "================================================"
@@ -65,7 +65,7 @@ DATA_DIR="/data/adb/antigem_smooth"
 CFG="$DATA_DIR/config.conf"
 mkdir -p "$DATA_DIR" 2>/dev/null
 
-# Dừng daemon cũ (nếu đang nâng cấp đè bản cũ) & xóa cache cảm biến/topology cũ
+# Dừng daemon cũ (nếu đang nâng cấp đè bản cũ) & xóa cache cũ
 if [ -f "$DATA_DIR/daemon.pid" ]; then
   _old_pid="$(tr -d ' \n\r' < "$DATA_DIR/daemon.pid" 2>/dev/null)"
   case "$_old_pid" in
@@ -83,52 +83,21 @@ if [ -f "$DATA_DIR/daemon.pid" ]; then
   esac
   rm -f "$DATA_DIR/daemon.pid" 2>/dev/null
 fi
-rm -f "$DATA_DIR/thermal_map.conf" "$DATA_DIR/topology.conf" 2>/dev/null
-rm -rf "$DATA_DIR/.apply.lock" 2>/dev/null
+# Bản <= 1.2.0 (nhận ra nhờ file thermal_map.conf) đặt nice cho từng luồng: nhờ daemon mới trả về mặc định 1 lần
+[ -f "$DATA_DIR/thermal_map.conf" ] && touch "$DATA_DIR/undo_old_nice"
+rm -rf "$DATA_DIR/thermal_map.conf" "$DATA_DIR/topology.conf" "$DATA_DIR/runtime_state.conf" "$DATA_DIR/.apply.lock" 2>/dev/null
 
-if [ ! -f "$CFG" ]; then
-  cat <<'EOF' > "$CFG"
-ENABLED=1
-PROFILE=balanced
-THERMAL_GUARD=1
-THERM_BATT_C=40
-THERM_SKIN_C=45
-THERM_CPU_C=76
-CUSTOM_UCLAMP=0
-QUOTA_ENABLE=1
-IO_ISOLATE=1
-OOM_GUARD=1
-PROTECT_UI=1
-AUTO_REAP_GRADLE=0
-REAP_IDLE_MIN=10
-POLL_SEC=3
-LANG_UI=auto
-CFG_VER=2
-EOF
-  ui_print "- $(t 'Đã tạo cấu hình mặc định (Chế độ Cân bằng + Bảo vệ nhiệt)' 'Created default config (Balanced + Thermal Guard)')"
+if [ -f "$CFG" ]; then
+  ui_print "- $(t 'Giữ nguyên cài đặt hiện có của bạn' 'Kept your current settings')"
 else
-  # Nâng cấp cấu hình v1.0.x -> v1.1.0 (cập nhật ngưỡng nhiệt cũ tránh báo nóng giả)
-  _cfg_ver="$(grep '^CFG_VER=' "$CFG" 2>/dev/null | head -n 1 | cut -d= -f2 | tr -d ' \r\n')"
-  if [ "${_cfg_ver:-1}" -lt 2 ] 2>/dev/null; then
-    sed -i \
-      -e 's/^THERM_BATT_C=39$/THERM_BATT_C=40/' \
-      -e 's/^THERM_SKIN_C=43$/THERM_SKIN_C=45/' \
-      -e 's/^THERM_SKIN_C=42$/THERM_SKIN_C=45/' \
-      -e 's/^THERM_CPU_C=66$/THERM_CPU_C=76/' \
-      -e 's/^THERM_CPU_C=75$/THERM_CPU_C=76/' \
-      -e 's/^CFG_VER=1$/CFG_VER=2/' "$CFG" 2>/dev/null
-    grep -q '^CFG_VER=' "$CFG" 2>/dev/null || echo "CFG_VER=2" >> "$CFG"
-    ui_print "- $(t 'Đã nâng cấp ngưỡng nhiệt v1.1.0 & giữ nguyên tùy chọn của bạn' 'Upgraded thermal thresholds to v1.1.0 while preserving settings')"
-  else
-    ui_print "- $(t 'Giữ nguyên cấu hình hiện có của bạn' 'Preserved your existing configuration')"
-  fi
+  ui_print "- $(t 'Dùng cài đặt mặc định: chế độ Cân bằng' 'Using the default settings: Balanced mode')"
 fi
 
 ui_print ""
 ui_print "$(t 'Tính năng chính:' 'Key features:')"
-ui_print "  1. $(t 'Tách chroot AntiGem khỏi top-app & nhân Prime (giữ UI 120Hz mượt)' 'Isolates AntiGem chroot from top-app & Prime core (smooth UI)')"
-ui_print "  2. $(t 'Giới hạn uclamp.max, băng thông CPU & nice chính xác (chống nóng)' 'Exact nice, uclamp.max & CPU quota caps to stop overheating')"
-ui_print "  3. $(t 'Đẩy I/O nặng (git, rg, gradle, node) xuống blkio background' 'Moves heavy I/O (git, rg, gradle, node) to blkio background')"
-ui_print "  4. $(t 'Bảo vệ nhiệt tự động + WebUI điều khiển tức thì không cần reboot' 'Automatic Thermal Guard + live WebUI with no reboot needed')"
+ui_print "  1. $(t 'Đưa lệnh nặng của AntiGem vào nhóm CPU riêng, không tranh với màn hình' 'Moves heavy AntiGem commands into their own CPU group, away from the screen')"
+ui_print "  2. $(t 'Tăng tốc phần vẽ khi AntiGem ở trên màn hình: chữ của AI ra đều, cuộn ít khựng' 'Speeds up drawing while AntiGem is on screen: even AI text, smoother scrolling')"
+ui_print "  3. $(t 'Dọn Gradle rảnh còn giữ RAM/swap, không đụng bản build đang chạy' 'Cleans idle Gradle daemons, never a running build')"
+ui_print "  4. $(t 'Trang WebUI đổi chế độ tức thì, không cần khởi động lại' 'WebUI switches modes at once, no reboot needed')"
 ui_print ""
 ui_print "$(t 'Khởi động lại máy để kích hoạt, hoặc mở WebUI / bấm Action.' 'Reboot to activate, or open WebUI / tap Action.')"

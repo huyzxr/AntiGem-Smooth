@@ -1,7 +1,7 @@
 id=antigem_smooth_huyzxr
-name=AntiGem Smooth & Cool Guard
-version=1.2.0
-versionCode=10200
+name=AntiGem Smooth
+version=1.4.0
+versionCode=10400
 author=@huyzxr
-description=Giam lag & ha nhiet khi chay AntiGem (chroot/CLI/Gradle/Node) bang cach ly cgroup 3 tang (cpuset, uclamp, blkio, nice/ionice chuan xac) va bao ve nhiet tu dong, giu Prime core & giao dien Android luon muot. Ho tro SukiSU Nova / KernelSU / APatch / Magisk + WebUI Liquid Glass.
+description=Giu AntiGem muot khi chay lenh, build va khi AI tra loi: dua lenh nang vao nhom CPU rieng, tang toc phan ve khi AntiGem dang o tren man hinh. Ho tro SukiSU Nova / KernelSU / APatch / Magisk + WebUI Liquid Glass.
 updateJson=https://raw.githubusercontent.com/huyzxr/AntiGem-Smooth/main/update.json
