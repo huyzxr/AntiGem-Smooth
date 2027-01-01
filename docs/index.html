@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AntiGem Smooth &amp; Cool Guard · @huyzxr</title>
+  <meta name="description" content="Module SukiSU Nova / KernelSU / APatch / Magisk chống lag và hạ nhiệt khi chạy AntiGem Linux Chroot trên Android." />
+  <style>
+    :root {
+      color-scheme: dark;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+      --bg: #050810;
+      --card: rgba(20, 26, 40, 0.72);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: rgba(226, 232, 240, 0.72);
+      --blue: #0a84ff;
+      --green: #30d158;
+      --indigo: #5e5ce6;
+      --purple: #bf5af2;
+      --orange: #ff9f0a;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(10, 132, 255, 0.25), transparent 44%),
+        radial-gradient(circle at 86% 18%, rgba(48, 209, 88, 0.18), transparent 42%),
+        radial-gradient(circle at 50% 88%, rgba(191, 90, 242, 0.16), transparent 50%);
+      pointer-events: none;
+    }
+
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 24px 18px 64px;
+    }
+
+    /* Nav */
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      margin-bottom: 34px;
+      flex-wrap: wrap;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--blue), var(--indigo), var(--green));
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .pill-link {
+      text-decoration: none;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .pill-link:hover { background: rgba(255, 255, 255, 0.12); transform: translateY(-1px); }
+    .pill-link.primary { background: var(--blue); border-color: transparent; }
+
+    /* Hero */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+      align-items: center;
+      margin-bottom: 44px;
+    }
+
+    @media (max-width: 880px) {
+      .hero { grid-template-columns: 1fr; }
+    }
+
+    .badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(10, 132, 255, 0.18);
+      color: #7cc4ff;
+      border: 1px solid rgba(10, 132, 255, 0.4);
+    }
+
+    .badge.green { background: rgba(48, 209, 88, 0.16); color: #6ee78f; border-color: rgba(48, 209, 88, 0.38); }
+    .badge.purple { background: rgba(191, 90, 242, 0.16); color: #dda0ff; border-color: rgba(191, 90, 242, 0.38); }
+
+    h1 {
+      margin: 0 0 14px;
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 850;
+      background: linear-gradient(135deg, #ffffff 30%, #93c5fd 75%, #86efac 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lead {
+      font-size: 16.5px;
+      line-height: 1.6;
+      color: var(--muted);
+      margin: 0 0 24px;
+    }
+
+    .cta-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      text-decoration: none;
+      font-size: 14.5px;
+      font-weight: 700;
+      padding: 13px 20px;
+      border-radius: 15px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .btn:hover { transform: translateY(-2px); }
+    .btn-dl {
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      color: #fff;
+      box-shadow: 0 10px 28px rgba(10, 132, 255, 0.35);
+    }
+    .btn-gh {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    /* Live Author Card */
+    .author-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 13px;
+      padding: 11px 16px;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--text);
+      backdrop-filter: blur(18px);
+    }
+
+    .avatar-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--blue), var(--purple));
+      overflow: visible;
+      flex-shrink: 0;
+    }
+
+    .avatar-wrap img {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .live-dot {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--green);
+      border: 2px solid #0b101d;
+    }
+
+    .author-meta { display: flex; flex-direction: column; gap: 2px; }
+    .author-name { font-weight: 750; font-size: 14.5px; }
+    .author-sub { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+
+    /* Phone Frame Preview */
+    .phone-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .phone {
+      width: 100%;
+      max-width: 390px;
+      height: 700px;
+      border-radius: 38px;
+      padding: 10px;
+      background: linear-gradient(160deg, rgba(255,255,255,0.22), rgba(255,255,255,0.05));
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+
+    .phone iframe {
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: 30px;
+      background: #000;
+    }
+
+    /* Feature Grid */
+    .sec-title {
+      font-size: 24px;
+      font-weight: 800;
+      margin: 0 0 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 36px;
+    }
+
+    .fcard {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+      backdrop-filter: blur(18px);
+    }
+
+    .fcard h3 {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 750;
+    }
+
+    .fcard p {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .arch-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 18px;
+      margin-bottom: 36px;
+    }
+
+    .arch-card img {
+      width: 100%;
+      border-radius: 14px;
+      display: block;
+    }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding-top: 12px;
+    }
+
+    footer a { color: #7cc4ff; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <nav class="nav">
+      <div class="nav-brand">
+        <span class="nav-logo">❄</span>
+        <span>AntiGem Smooth &amp; Cool</span>
+      </div>
+      <div class="nav-links">
+        <a class="pill-link" href="webui-preview.html">Demo WebUI Full</a>
+        <a class="pill-link" href="https://github.com/huyzxr/AntiGem-Smooth" target="_blank" rel="noopener">GitHub</a>
+        <a id="navDl" class="pill-link primary" href="https://github.com/huyzxr/AntiGem-Smooth/releases/latest" target="_blank" rel="noopener">Tải v1.2.0</a>
+      </div>
+    </nav>
+
+    <section class="hero">
+      <div>
+        <div class="badges">
+          <span id="verBadge" class="badge">v1.2.0</span>
+          <span class="badge green">3-Tier Cgroup Isolation</span>
+          <span class="badge purple">SukiSU Nova · KSU · Magisk</span>
+        </div>
+        <h1>Hết giật lag &amp; hạ nhiệt khi chạy AntiGem</h1>
+        <p class="lead">
+          Tách toàn bộ Linux chroot của AntiGem khỏi <code>top-app</code> và nhân <strong>Prime</strong>, đặt trần <code>uclamp.max</code>, cô lập <code>blkio/background</code> &amp; <code>nice</code> chính xác, kèm <strong>Bảo vệ nhiệt tự động</strong> và <strong>WebUI iOS Liquid Glass</strong>.
+        </p>
+
+        <div class="cta-row">
+          <a id="heroDl" class="btn btn-dl" href="https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.2.0/AntiGem_Smooth_v1.2.0_huyzxr.zip">
+            ⬇ Tải Module (.zip) v1.2.0
+          </a>
+          <a class="btn btn-gh" href="https://github.com/huyzxr/AntiGem-Smooth" target="_blank" rel="noopener">
+            ★ Xem trên GitHub <span id="starCount"></span>
+          </a>
+        </div>
+
+        <a class="author-box" href="https://github.com/huyzxr" target="_blank" rel="noopener">
+          <div class="avatar-wrap">
+            <img id="ghAvatar" src="https://avatars.githubusercontent.com/huyzxr?s=160" alt="@huyzxr" referrerpolicy="no-referrer" />
+            <span class="live-dot"></span>
+          </div>
+          <div class="author-meta">
+            <span id="ghName" class="author-name">Huy (@huyzxr)</span>
+            <span id="ghStats" class="author-sub">GitHub Live · MIT Open Source</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="phone-wrap">
+        <div class="phone">
+          <iframe src="webui-preview.html" title="Live Interactive WebUI Preview"></iframe>
+        </div>
+      </div>
+    </section>
+
+    <h2 class="sec-title">Điểm nổi bật</h2>
+    <section class="grid">
+      <div class="fcard">
+        <h3>🛡 Giữ riêng nhân Prime cho UI</h3>
+        <p>Tự nhận diện kiến trúc nhân Little / Mid / Prime trên mọi máy Android. Chừa trống nhân nhanh nhất riêng cho <code>SurfaceFlinger</code>, <code>SystemUI</code> và <code>ai.antigem</code>.</p>
+      </div>
+      <div class="fcard">
+        <h3>❄ Trần xung uclamp.max + Thermal Guard</h3>
+        <p>Tắt WALT boost trên chroot để chấm dứt tình trạng 4 nhân Big vọt 2.8 GHz. Tự hạ cấp CPU khi Pin/Vỏ/CPU vượt ngưỡng nóng (có hysteresis).</p>
+      </div>
+      <div class="fcard">
+        <h3>⚡ Cách ly I/O &amp; Đặt nice chuẩn</h3>
+        <p>Đẩy <code>git</code>, <code>rg</code>, <code>gradle</code>, <code>node</code> xuống <code>blkio/background</code> + <code>ionice idle</code>, tự nhận diện Toybox vs BusyBox <code>renice</code>.</p>
+      </div>
+      <div class="fcard">
+        <h3>🧹 Dọn Gradle treo + Cập nhật OTA</h3>
+        <p>Nút 1 chạm dọn <code>GradleDaemon</code> giữ 2–3 GB RAM ngay trên WebUI, hỗ trợ <code>updateJson</code> trực tiếp trong SukiSU Nova / KernelSU / Magisk.</p>
+      </div>
+    </section>
+
+    <h2 class="sec-title">Kiến trúc 3 tầng</h2>
+    <section class="arch-card">
+      <img src="https://raw.githubusercontent.com/huyzxr/AntiGem-Smooth/main/assets/architecture.svg" alt="3-Tier Isolation Architecture" />
+    </section>
+
+    <footer>
+      Phát triển bởi <a href="https://github.com/huyzxr" target="_blank" rel="noopener">@huyzxr</a> ·
+      <a href="https://github.com/huyzxr/AntiGem-Smooth" target="_blank" rel="noopener">github.com/huyzxr/AntiGem-Smooth</a> · MIT License
+    </footer>
+  </div>
+
+  <script>
+    (async () => {
+      try {
+        const uRes = await fetch("https://api.github.com/users/huyzxr", { cache: "no-store" });
+        if (uRes.ok) {
+          const u = await uRes.json();
+          if (u.avatar_url) document.getElementById("ghAvatar").src = `${u.avatar_url}&s=160&t=${Date.now()}`;
+          if (u.login) document.getElementById("ghName").textContent = u.name ? `${u.name} (@${u.login})` : `@${u.login}`;
+        }
+        const rRes = await fetch("https://api.github.com/repos/huyzxr/AntiGem-Smooth", { cache: "no-store" });
+        if (rRes.ok) {
+          const r = await rRes.json();
+          if (typeof r.stargazers_count === "number") {
+            document.getElementById("starCount").textContent = `(${r.stargazers_count})`;
+          }
+        }
+        const relRes = await fetch("https://api.github.com/repos/huyzxr/AntiGem-Smooth/releases/latest", { cache: "no-store" });
+        if (relRes.ok) {
+          const rel = await relRes.json();
+          if (rel.tag_name) {
+            document.getElementById("verBadge").textContent = rel.tag_name;
+            document.getElementById("navDl").textContent = `Tải ${rel.tag_name}`;
+            const zip = (rel.assets || []).find(a => a.name && a.name.endsWith(".zip"));
+            if (zip && zip.browser_download_url) {
+              document.getElementById("heroDl").href = zip.browser_download_url;
+              document.getElementById("heroDl").textContent = `⬇ Tải Module (.zip) ${rel.tag_name}`;
+              document.getElementById("ghStats").textContent = `GitHub Live · ${zip.download_count || 0} lượt tải`;
+            }
+          }
+        }
+      } catch (e) {}
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,1850 @@
+<!doctype html>
+<html lang="vi" data-theme="auto">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>AntiGem Smooth &amp; Cool v1.2.0 · @huyzxr</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+
+      --bg-base: #f2f2f7;
+      --bg-mesh-1: rgba(0, 122, 255, 0.14);
+      --bg-mesh-2: rgba(52, 199, 89, 0.12);
+      --bg-mesh-3: rgba(175, 82, 222, 0.10);
+
+      --glass-bg: rgba(255, 255, 255, 0.76);
+      --glass-bg-sub: rgba(118, 118, 128, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-outer: rgba(0, 0, 0, 0.06);
+      --glass-shadow: 0 8px 26px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+
+      --label: #0b0b0f;
+      --label-2: rgba(60, 60, 67, 0.70);
+      --label-3: rgba(60, 60, 67, 0.44);
+      --sep: rgba(60, 60, 67, 0.13);
+      --track: rgba(120, 120, 128, 0.18);
+      --switch-off: rgba(120, 120, 128, 0.28);
+
+      --blue: #007aff;
+      --blue-soft: rgba(0, 122, 255, 0.13);
+      --green: #34c759;
+      --green-soft: rgba(52, 199, 89, 0.14);
+      --indigo: #5856d6;
+      --indigo-soft: rgba(88, 86, 214, 0.14);
+      --orange: #ff9500;
+      --orange-soft: rgba(255, 149, 0, 0.15);
+      --red: #ff3b30;
+      --red-soft: rgba(255, 59, 48, 0.13);
+      --teal: #30b0c7;
+      --teal-soft: rgba(48, 176, 199, 0.15);
+
+      --toast-bg: rgba(24, 24, 28, 0.96);
+      --toast-fg: #ffffff;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root[data-theme="auto"] {
+        --bg-base: #000000;
+        --bg-mesh-1: rgba(10, 132, 255, 0.22);
+        --bg-mesh-2: rgba(48, 209, 88, 0.15);
+        --bg-mesh-3: rgba(191, 90, 242, 0.16);
+
+        --glass-bg: rgba(28, 28, 32, 0.72);
+        --glass-bg-sub: rgba(120, 120, 128, 0.18);
+        --glass-border: rgba(255, 255, 255, 0.11);
+        --glass-outer: rgba(0, 0, 0, 0.45);
+        --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(0, 0, 0, 0.35);
+
+        --label: #ffffff;
+        --label-2: rgba(235, 235, 245, 0.68);
+        --label-3: rgba(235, 235, 245, 0.40);
+        --sep: rgba(84, 84, 88, 0.55);
+        --track: rgba(120, 120, 128, 0.32);
+        --switch-off: rgba(120, 120, 128, 0.38);
+
+        --blue: #0a84ff;
+        --blue-soft: rgba(10, 132, 255, 0.20);
+        --green: #30d158;
+        --green-soft: rgba(48, 209, 88, 0.18);
+        --indigo: #5e5ce6;
+        --indigo-soft: rgba(94, 92, 230, 0.22);
+        --orange: #ff9f0a;
+        --orange-soft: rgba(255, 159, 10, 0.20);
+        --red: #ff453a;
+        --red-soft: rgba(255, 69, 58, 0.20);
+        --teal: #40c8e0;
+        --teal-soft: rgba(64, 200, 224, 0.20);
+      }
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg-base: #000000;
+      --bg-mesh-1: rgba(10, 132, 255, 0.22);
+      --bg-mesh-2: rgba(48, 209, 88, 0.15);
+      --bg-mesh-3: rgba(191, 90, 242, 0.16);
+
+      --glass-bg: rgba(28, 28, 32, 0.72);
+      --glass-bg-sub: rgba(120, 120, 128, 0.18);
+      --glass-border: rgba(255, 255, 255, 0.11);
+      --glass-outer: rgba(0, 0, 0, 0.45);
+      --glass-shadow: 0 12px 34px rgba(0, 0, 0, 0.52), 0 1px 2px rgba(0, 0, 0, 0.35);
+
+      --label: #ffffff;
+      --label-2: rgba(235, 235, 245, 0.68);
+      --label-3: rgba(235, 235, 245, 0.40);
+      --sep: rgba(84, 84, 88, 0.55);
+      --track: rgba(120, 120, 128, 0.32);
+      --switch-off: rgba(120, 120, 128, 0.38);
+
+      --blue: #0a84ff;
+      --blue-soft: rgba(10, 132, 255, 0.20);
+      --green: #30d158;
+      --green-soft: rgba(48, 209, 88, 0.18);
+      --indigo: #5e5ce6;
+      --indigo-soft: rgba(94, 92, 230, 0.22);
+      --orange: #ff9f0a;
+      --orange-soft: rgba(255, 159, 10, 0.20);
+      --red: #ff453a;
+      --red-soft: rgba(255, 69, 58, 0.20);
+      --teal: #40c8e0;
+      --teal-soft: rgba(64, 200, 224, 0.20);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      background: var(--bg-base);
+      color: var(--label);
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(circle at 12% 8%, var(--bg-mesh-1), transparent 46%),
+        radial-gradient(circle at 88% 18%, var(--bg-mesh-2), transparent 44%),
+        radial-gradient(circle at 50% 85%, var(--bg-mesh-3), transparent 52%);
+      pointer-events: none;
+    }
+
+    .app {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 12px) + 12px) 14px calc(env(safe-area-inset-bottom, 20px) + 28px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 2px 4px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+    }
+
+    .ver-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--blue-soft);
+      color: var(--blue);
+      font-family: var(--font-mono);
+    }
+
+    .subtitle {
+      font-size: 12px;
+      color: var(--label-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      color: var(--label);
+      min-width: 38px;
+      height: 38px;
+      padding: 0 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--glass-shadow);
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    .icon-btn:active { transform: scale(0.94); opacity: 0.85; }
+
+    /* Glass Card */
+    .card {
+      background: var(--glass-bg);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow), 0 0 0 0.5px var(--glass-outer);
+      border-radius: 22px;
+      padding: 16px;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--label-2);
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Hero */
+    .hero-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .status-wrap {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+    }
+
+    .status-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--green);
+      box-shadow: 0 0 0 5px var(--green-soft);
+    }
+
+    .status-dot.warm { background: var(--orange); box-shadow: 0 0 0 5px var(--orange-soft); }
+    .status-dot.hot  { background: var(--red);    box-shadow: 0 0 0 5px var(--red-soft); }
+    .status-dot.off  { background: var(--label-3); box-shadow: 0 0 0 5px var(--glass-bg-sub); }
+
+    .status-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .status-meta {
+      font-size: 12px;
+      color: var(--label-2);
+      margin-top: 2px;
+    }
+
+    /* Metrics Grid */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .metric {
+      background: var(--glass-bg-sub);
+      border-radius: 15px;
+      padding: 10px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .metric-lbl {
+      font-size: 11px;
+      color: var(--label-2);
+      font-weight: 500;
+    }
+
+    .metric-val {
+      font-size: 15px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: -0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .metric-sub {
+      font-size: 10.5px;
+      color: var(--label-3);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* CPU Core Strip */
+    .cpu-box {
+      background: var(--glass-bg-sub);
+      border-radius: 16px;
+      padding: 11px;
+      margin-bottom: 14px;
+    }
+
+    .cpu-legend {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--label-2);
+      margin-bottom: 9px;
+    }
+
+    .legend-tags {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .ltag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 600;
+    }
+
+    .ldot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+
+    .cpu-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .core-chip {
+      background: var(--glass-bg);
+      border: 1px solid var(--sep);
+      border-radius: 12px;
+      padding: 7px 7px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .core-chip.ui { border-color: var(--blue); background: var(--blue-soft); }
+    .core-chip.core { border-color: var(--indigo); }
+    .core-chip.heavy { border-color: var(--green); }
+
+    .core-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .core-role {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+    }
+
+    .core-role.ui { background: var(--blue); color: #fff; }
+    .core-role.core { background: var(--indigo-soft); color: var(--indigo); }
+    .core-role.heavy { background: var(--green-soft); color: var(--green); }
+
+    .core-bar {
+      height: 4px;
+      border-radius: 99px;
+      background: var(--track);
+      overflow: hidden;
+    }
+
+    .core-bar > i {
+      display: block;
+      height: 100%;
+      border-radius: 99px;
+      background: var(--blue);
+      transition: width 0.35s ease;
+    }
+
+    .core-mhz {
+      font-size: 10px;
+      color: var(--label-2);
+      font-family: var(--font-mono);
+    }
+
+    /* Quick Action Buttons */
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .btn {
+      border: none;
+      border-radius: 14px;
+      min-height: 46px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 650;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    .btn:active { transform: scale(0.97); opacity: 0.88; }
+    .btn-primary { background: var(--blue); color: #ffffff; }
+    .btn-soft { background: var(--orange-soft); color: var(--orange); border: 1px solid rgba(255, 149, 0, 0.22); }
+    .btn-sub { font-size: 10.5px; font-weight: 500; opacity: 0.85; }
+
+    /* Profile Grid */
+    .profile-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    .prof-card {
+      text-align: left;
+      background: var(--glass-bg-sub);
+      border: 1.5px solid transparent;
+      border-radius: 16px;
+      padding: 12px;
+      cursor: pointer;
+      color: var(--label);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-height: 82px;
+      transition: transform 0.14s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+
+    .prof-card:active { transform: scale(0.97); }
+    .prof-card.active {
+      border-color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .prof-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .prof-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      color: var(--label-2);
+      font-family: var(--font-mono);
+    }
+
+    .prof-card.active .prof-badge {
+      background: var(--blue);
+      color: #fff;
+    }
+
+    .prof-desc {
+      font-size: 11.5px;
+      color: var(--label-2);
+      line-height: 1.35;
+    }
+
+    /* Setting Rows & Switch */
+    .list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 0;
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .row:first-child { padding-top: 2px; }
+    .row:last-child { border-bottom: none; padding-bottom: 2px; }
+
+    .row-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .row-title {
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .row-desc {
+      font-size: 11.5px;
+      color: var(--label-2);
+      line-height: 1.35;
+    }
+
+    .switch {
+      position: relative;
+      width: 50px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--switch-off);
+      transition: background 0.2s ease;
+      cursor: pointer;
+    }
+
+    .slider::before {
+      content: "";
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      left: 3px;
+      top: 3px;
+      border-radius: 50%;
+      background: #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+      transition: transform 0.2s ease;
+    }
+
+    .switch input:checked + .slider { background: var(--green); }
+    .switch input:checked + .slider::before { transform: translateX(20px); }
+
+    /* Range Sliders */
+    .range-block {
+      padding: 10px 0;
+      border-bottom: 0.5px solid var(--sep);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .range-block:last-child { border-bottom: none; padding-bottom: 2px; }
+
+    .range-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .range-val {
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      color: var(--blue);
+      font-weight: 700;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue);
+      height: 24px;
+      margin: 0;
+    }
+
+    /* Capabilities Pills */
+    .caps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .cap-pill {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--glass-bg-sub);
+      color: var(--label-2);
+      font-family: var(--font-mono);
+    }
+
+    .cap-pill.ok { background: var(--green-soft); color: var(--green); }
+
+    /* Process Table */
+    .proc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 280px;
+      overflow-y: auto;
+    }
+
+    .proc-item {
+      background: var(--glass-bg-sub);
+      border-radius: 13px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .proc-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .proc-name {
+      font-weight: 700;
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tier-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+    }
+
+    .tier-tag.ui { background: var(--blue-soft); color: var(--blue); }
+    .tier-tag.core { background: var(--indigo-soft); color: var(--indigo); }
+    .tier-tag.heavy { background: var(--orange-soft); color: var(--orange); }
+
+    .proc-cg {
+      font-size: 10.5px;
+      color: var(--label-2);
+      font-family: var(--font-mono);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .proc-right {
+      text-align: right;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+    }
+
+    .proc-rss { font-weight: 700; font-size: 12px; }
+    .proc-cpus { font-size: 10.5px; color: var(--label-2); }
+
+    /* Log Viewer */
+    .log-box {
+      background: rgba(0, 0, 0, 0.16);
+      border-radius: 13px;
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--label-2);
+      max-height: 180px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .small-btn {
+      border: none;
+      background: var(--glass-bg-sub);
+      color: var(--blue);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 9px;
+      cursor: pointer;
+    }
+
+    .banner-demo {
+      display: none;
+      background: var(--orange-soft);
+      color: var(--orange);
+      border: 1px solid rgba(255, 149, 0, 0.28);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .banner-demo.show { display: block; }
+
+    /* Author & Open Source Card */
+    .author-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .author-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 11px 4px;
+      border-bottom: 0.5px solid var(--sep);
+      text-decoration: none;
+      color: var(--label);
+      border-radius: 12px;
+      transition: background 0.16s ease, transform 0.14s ease;
+    }
+
+    .author-link:first-child { padding-top: 4px; }
+    .author-link:last-child { border-bottom: none; padding-bottom: 4px; }
+    .author-link:active { background: var(--glass-bg-sub); transform: scale(0.99); }
+
+    .author-lead {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .author-avatar-wrap {
+      position: relative;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: linear-gradient(135deg, var(--blue), var(--indigo));
+      color: #fff;
+      font-weight: 700;
+      font-size: 17px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(0, 122, 255, 0.28);
+    }
+
+    .author-avatar {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      object-fit: cover;
+      opacity: 0;
+      transition: opacity 0.28s ease;
+    }
+
+    .author-avatar.loaded { opacity: 1; }
+
+    .avatar-live-dot {
+      position: absolute;
+      right: -1px;
+      bottom: -1px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--green);
+      border: 2px solid var(--bg-base);
+      box-shadow: 0 0 0 2px var(--green-soft);
+    }
+
+    .ic-badge {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+    }
+
+    .ic-github { background: linear-gradient(145deg, #24292f, #0d1117); }
+    .ic-release { background: linear-gradient(145deg, var(--blue), var(--indigo)); }
+
+    .author-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .author-pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--green-soft);
+      color: var(--green);
+      font-family: var(--font-mono);
+    }
+
+    .row-chev {
+      color: var(--label-3);
+      flex-shrink: 0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom, 14px) + 18px);
+      transform: translateX(-50%) translateY(20px);
+      background: var(--toast-bg);
+      color: var(--toast-fg);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 99;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      max-width: 90vw;
+      text-align: center;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-row">
+          <h1>AntiGem Smooth</h1>
+          <span id="verPill" class="ver-pill">v1.2.0</span>
+        </div>
+        <div id="deviceLine" class="subtitle">Đang đọc thông tin thiết bị...</div>
+      </div>
+      <div class="top-actions">
+        <button id="langBtn" class="icon-btn" type="button" title="Language">VI</button>
+        <button id="themeBtn" class="icon-btn" type="button" title="Theme">◐</button>
+        <button id="refreshBtn" class="icon-btn" type="button" title="Refresh">↻</button>
+      </div>
+    </header>
+
+    <div id="demoBanner" class="banner-demo" data-i18n="demoBanner">
+      Đang xem ở chế độ mô phỏng (ngoài WebUI của SukiSU Nova / KernelSU / Magisk).
+    </div>
+
+    <!-- HERO STATUS -->
+    <section class="card">
+      <div class="hero-head">
+        <div class="status-wrap">
+          <span id="statusDot" class="status-dot"></span>
+          <div>
+            <div id="statusTitle" class="status-title" data-i18n="loading">Đang kết nối...</div>
+            <div id="statusMeta" class="status-meta">--</div>
+          </div>
+        </div>
+        <label class="switch" aria-label="Enable guard">
+          <input id="swEnabled" type="checkbox" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="metrics">
+        <div class="metric">
+          <span class="metric-lbl" data-i18n="mTemp">Nhiệt độ</span>
+          <span id="mTempVal" class="metric-val">--°C</span>
+          <span id="mTempSub" class="metric-sub">Vỏ -- · CPU --</span>
+        </div>
+        <div class="metric">
+          <span class="metric-lbl" data-i18n="mIso">AntiGem cách ly</span>
+          <span id="mIsoVal" class="metric-val">0/0</span>
+          <span id="mIsoSub" class="metric-sub">0 MB · UI an toàn</span>
+        </div>
+        <div class="metric">
+          <span class="metric-lbl" data-i18n="mRam">RAM trống</span>
+          <span id="mRamVal" class="metric-val">-- GB</span>
+          <span id="mRamSub" class="metric-sub">Swap -- GB</span>
+        </div>
+      </div>
+
+      <div class="cpu-box">
+        <div class="cpu-legend">
+          <span id="cpuSummary">CPU --</span>
+          <div class="legend-tags">
+            <span class="ltag"><i class="ldot" style="background:var(--blue)"></i><span data-i18n="legUi">UI riêng</span></span>
+            <span class="ltag"><i class="ldot" style="background:var(--indigo)"></i>Core</span>
+            <span class="ltag"><i class="ldot" style="background:var(--green)"></i>Heavy</span>
+          </div>
+        </div>
+        <div id="cpuGrid" class="cpu-grid"></div>
+      </div>
+
+      <div class="btn-row">
+        <button id="btnApply" class="btn btn-primary" type="button">
+          <span data-i18n="btnApply">Tối ưu ngay</span>
+          <span class="btn-sub" data-i18n="btnApplySub">Áp dụng lại cgroup tức thì</span>
+        </button>
+        <button id="btnReap" class="btn btn-soft" type="button">
+          <span data-i18n="btnReap">Dọn Gradle treo</span>
+          <span id="reapSub" class="btn-sub">0 daemon · 0 MB</span>
+        </button>
+      </div>
+
+      <div id="capPills" class="caps"></div>
+    </section>
+
+    <!-- PROFILE SELECTOR -->
+    <section class="card">
+      <div class="card-title">
+        <span data-i18n="secProfile">Chế độ chống lag &amp; làm mát</span>
+        <span id="effBadge" class="ver-pill">balanced</span>
+      </div>
+      <div class="profile-grid">
+        <button class="prof-card" data-profile="cool" type="button">
+          <div class="prof-head">
+            <span data-i18n="pCool">Siêu mát</span>
+            <span class="prof-badge">50% / 38%</span>
+          </div>
+          <div class="prof-desc" data-i18n="pCoolDesc">Chừa 2 Big + Prime cho UI. Máy mát rượi, không giật khi chat lâu.</div>
+        </button>
+        <button class="prof-card" data-profile="balanced" type="button">
+          <div class="prof-head">
+            <span data-i18n="pBal">Cân bằng</span>
+            <span class="prof-badge">68% / 52%</span>
+          </div>
+          <div class="prof-desc" data-i18n="pBalDesc">Khuyên dùng. Tách Prime + 1 Big cho UI, AntiGem vẫn phản hồi nhanh.</div>
+        </button>
+        <button class="prof-card" data-profile="smooth_build" type="button">
+          <div class="prof-head">
+            <span data-i18n="pFast">Build mượt</span>
+            <span class="prof-badge">84% / 70%</span>
+          </div>
+          <div class="prof-desc" data-i18n="pFastDesc">Mở thêm nhân Big để build APK nhanh hơn nhưng vẫn giữ Prime cho UI.</div>
+        </button>
+        <button class="prof-card" data-profile="stock" type="button">
+          <div class="prof-head">
+            <span data-i18n="pStock">Mặc định gốc</span>
+            <span class="prof-badge">100%</span>
+          </div>
+          <div class="prof-desc" data-i18n="pStockDesc">Tắt cách ly, trả toàn bộ chroot AntiGem về top-app nguyên bản.</div>
+        </button>
+      </div>
+    </section>
+
+    <!-- THERMAL & UCLAMP CONTROLS -->
+    <section class="card">
+      <div class="card-title">
+        <span data-i18n="secThermal">Bảo vệ nhiệt &amp; giới hạn xung</span>
+      </div>
+      <div class="list">
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tThermGuard">Bảo vệ nhiệt tự động (Thermal Guard)</div>
+            <div class="row-desc" data-i18n="tThermGuardDesc">Khi máy nóng vượt ngưỡng, tự động hạ tầng CPU &amp; uclamp cho đến khi dịu lại.</div>
+          </div>
+          <label class="switch"><input id="swTherm" type="checkbox" /><span class="slider"></span></label>
+        </div>
+
+        <div class="range-block">
+          <div class="range-head">
+            <span data-i18n="rUclamp">Trần hiệu năng uclamp.max</span>
+            <span id="valUclamp" class="range-val">Tự động</span>
+          </div>
+          <input id="rngUclamp" type="range" min="0" max="95" step="5" value="0" />
+        </div>
+
+        <div class="range-block">
+          <div class="range-head">
+            <span data-i18n="rBatt">Ngưỡng hạ nhiệt theo Pin</span>
+            <span id="valBatt" class="range-val">40°C</span>
+          </div>
+          <input id="rngBatt" type="range" min="34" max="46" step="1" value="40" />
+        </div>
+
+        <div class="range-block">
+          <div class="range-head">
+            <span data-i18n="rSkin">Ngưỡng hạ nhiệt theo Vỏ máy</span>
+            <span id="valSkin" class="range-val">45°C</span>
+          </div>
+          <input id="rngSkin" type="range" min="37" max="56" step="1" value="45" />
+        </div>
+
+        <div class="range-block">
+          <div class="range-head">
+            <span data-i18n="rCpu">Ngưỡng hạ nhiệt theo CPU</span>
+            <span id="valCpu" class="range-val">76°C</span>
+          </div>
+          <input id="rngCpu" type="range" min="55" max="90" step="1" value="76" />
+        </div>
+      </div>
+    </section>
+
+    <!-- SYSTEM ISOLATION TOGGLES -->
+    <section class="card">
+      <div class="card-title">
+        <span data-i18n="secIso">Cách ly tiến trình &amp; I/O</span>
+      </div>
+      <div class="list">
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tQuota">Giới hạn băng thông CPU (CFS Quota)</div>
+            <div class="row-desc" data-i18n="tQuotaDesc">Ngăn build/loop ngốn 100% toàn bộ các nhân cùng lúc.</div>
+          </div>
+          <label class="switch"><input id="swQuota" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tIo">Cách ly I/O nền (blkio + ionice)</div>
+            <div class="row-desc" data-i18n="tIoDesc">Đẩy git, rg, gradle, npm xuống hàng đợi đọc/ghi nền để UI không khựng.</div>
+          </div>
+          <label class="switch"><input id="swIo" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tProtectUi">Khiên bảo vệ app ai.antigem</div>
+            <div class="row-desc" data-i18n="tProtectUiDesc">Giữ giao diện Android của AntiGem luôn ở top-app, chỉ cách ly backend chroot.</div>
+          </div>
+          <label class="switch"><input id="swProtectUi" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tOom">Bảo vệ OOM cho Launcher / SystemUI</div>
+            <div class="row-desc" data-i18n="tOomDesc">Tăng nhẹ điểm OOM cho worker nặng (java/node/clang), không động vào agy/claude.</div>
+          </div>
+          <label class="switch"><input id="swOom" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tAutoReap">Tự dọn GradleDaemon khi thiếu RAM</div>
+            <div class="row-desc" data-i18n="tAutoReapDesc">Tự dừng GradleDaemon treo nếu RAM khả dụng xuống dưới 25% lâu hơn 10 phút.</div>
+          </div>
+          <label class="switch"><input id="swAutoReap" type="checkbox" /><span class="slider"></span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE PROCESSES -->
+    <section class="card">
+      <div class="card-title">
+        <span data-i18n="secProcs">Tiến trình AntiGem trực tiếp</span>
+        <button id="btnReloadProcs" class="small-btn" type="button" data-i18n="btnReload">Quét lại</button>
+      </div>
+      <div id="procList" class="proc-list"></div>
+    </section>
+
+    <!-- LOGS -->
+    <section class="card">
+      <div class="card-title">
+        <span data-i18n="secLogs">Nhật ký bảo vệ</span>
+        <button id="btnClearLogs" class="small-btn" type="button" data-i18n="btnClear">Xóa log</button>
+      </div>
+      <pre id="logBox" class="log-box">--</pre>
+    </section>
+
+    <!-- AUTHOR & OPEN SOURCE (REALTIME GITHUB AVATAR) -->
+    <section class="card">
+      <div class="card-title">
+        <span data-i18n="secAuthor">Tác giả &amp; Mã nguồn</span>
+        <span id="authorSyncBadge" class="ver-pill">GitHub Live</span>
+      </div>
+      <div class="author-list">
+        <a class="author-link" href="https://github.com/huyzxr" target="_blank" rel="noopener" data-ext-url="https://github.com/huyzxr">
+          <div class="author-lead">
+            <div class="author-avatar-wrap" aria-hidden="true">
+              <span>H</span>
+              <img id="authorAvatarImg" class="author-avatar" alt="GitHub avatar @huyzxr" referrerpolicy="no-referrer" />
+              <span class="avatar-live-dot"></span>
+            </div>
+            <div class="row-info">
+              <div class="author-name-row">
+                <span id="authorName" class="row-title">@huyzxr</span>
+                <span class="author-pill">GitHub</span>
+              </div>
+              <div id="authorBio" class="row-desc" data-i18n="authorRole">Tác giả · Ảnh đại diện đồng bộ thời gian thực từ GitHub</div>
+            </div>
+          </div>
+          <svg class="row-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+
+        <a class="author-link" href="https://github.com/huyzxr/AntiGem-Smooth" target="_blank" rel="noopener" data-ext-url="https://github.com/huyzxr/AntiGem-Smooth">
+          <div class="author-lead">
+            <span class="ic-badge ic-github" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z"/></svg>
+            </span>
+            <div class="row-info">
+              <div class="row-title" data-i18n="srcTitle">Mã nguồn mở (GitHub)</div>
+              <div class="row-desc">github.com/huyzxr/AntiGem-Smooth</div>
+            </div>
+          </div>
+          <svg class="row-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+
+        <a class="author-link" href="https://github.com/huyzxr/AntiGem-Smooth/releases" target="_blank" rel="noopener" data-ext-url="https://github.com/huyzxr/AntiGem-Smooth/releases">
+          <div class="author-lead">
+            <span class="ic-badge ic-release" aria-hidden="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            </span>
+            <div class="row-info">
+              <div class="row-title" data-i18n="relTitle">Bản phát hành &amp; Cập nhật OTA</div>
+              <div class="row-desc">github.com/huyzxr/AntiGem-Smooth/releases</div>
+            </div>
+          </div>
+          <svg class="row-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </a>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const MOD_VER = "1.2.0";
+    const ENGINE_CMD = `E="/data/adb/modules/antigem_smooth_huyzxr/bin/antigemsmooth.sh"; [ -f "$E" ] || E="/data/adb/modules_update/antigem_smooth_huyzxr/bin/antigemsmooth.sh"; sh "$E"`;
+    const LINE_SEP = String.fromCharCode(30);
+    const END_MARK = "ANTIGEMSMOOTH_END";
+
+    let cbSeq = 0;
+    let useSpawn = false;
+    let spawnBroken = false;
+    let isDemo = false;
+    let isLoading = false;
+    let loadStartedAt = 0;
+    let writeChain = Promise.resolve();
+    let lastTouch = 0;
+    let curLang = "vi";
+    let curTheme = localStorage.getItem("ag_theme") || "auto";
+    let lastState = null;
+
+    const I18N = {
+      vi: {
+        demoBanner: "Đang xem ở chế độ mô phỏng (ngoài WebUI của SukiSU Nova / KernelSU / Magisk).",
+        loading: "Đang kết nối...",
+        activeNormal: "Đang bảo vệ mượt & mát",
+        activeWarm: "Đang hạ nhiệt chủ động (Ấm)",
+        activeHot: "Chống quá nhiệt (Ép nhân nhỏ)",
+        inactive: "Đã tắt bảo vệ (Chế độ gốc)",
+        mTemp: "Nhiệt độ Pin",
+        mIso: "Chroot cách ly",
+        mRam: "RAM trống",
+        legUi: "UI riêng",
+        btnApply: "Tối ưu ngay",
+        btnApplySub: "Áp dụng lại cgroup tức thì",
+        btnReap: "Dọn Gradle treo",
+        secProfile: "Chế độ chống lag & làm mát",
+        pCool: "Siêu mát",
+        pCoolDesc: "Chừa 2 Big + Prime cho UI. Máy mát rượi, không giật khi chat lâu.",
+        pBal: "Cân bằng",
+        pBalDesc: "Khuyên dùng. Tách Prime + 1 Big cho UI, AntiGem vẫn phản hồi nhanh.",
+        pFast: "Build mượt",
+        pFastDesc: "Mở thêm nhân Big để build APK nhanh hơn nhưng vẫn giữ Prime cho UI.",
+        pStock: "Mặc định gốc",
+        pStockDesc: "Tắt cách ly, trả toàn bộ chroot AntiGem về top-app nguyên bản.",
+        secThermal: "Bảo vệ nhiệt & giới hạn xung",
+        tThermGuard: "Bảo vệ nhiệt tự động (Thermal Guard)",
+        tThermGuardDesc: "Khi máy nóng vượt ngưỡng, tự động hạ tầng CPU & uclamp cho đến khi dịu lại.",
+        rUclamp: "Trần hiệu năng uclamp.max",
+        rBatt: "Ngưỡng hạ nhiệt theo Pin",
+        rSkin: "Ngưỡng hạ nhiệt theo Vỏ máy",
+        rCpu: "Ngưỡng hạ nhiệt theo CPU",
+        secIso: "Cách ly tiến trình & I/O",
+        tQuota: "Giới hạn băng thông CPU (CFS Quota)",
+        tQuotaDesc: "Ngăn build/loop ngốn 100% toàn bộ các nhân cùng lúc.",
+        tIo: "Cách ly I/O nền (blkio + ionice)",
+        tIoDesc: "Đẩy git, rg, gradle, npm xuống hàng đợi đọc/ghi nền để UI không khựng.",
+        tProtectUi: "Khiên bảo vệ app ai.antigem",
+        tProtectUiDesc: "Giữ giao diện Android của AntiGem luôn ở top-app, chỉ cách ly backend chroot.",
+        tOom: "Bảo vệ OOM cho Launcher / SystemUI",
+        tOomDesc: "Tăng nhẹ điểm OOM cho worker nặng (java/node/clang), không động vào agy/claude.",
+        tAutoReap: "Tự dọn GradleDaemon khi thiếu RAM",
+        tAutoReapDesc: "Tự dừng GradleDaemon treo nếu RAM khả dụng xuống dưới 25% lâu hơn 10 phút.",
+        secProcs: "Tiến trình AntiGem trực tiếp",
+        btnReload: "Quét lại",
+        secLogs: "Nhật ký bảo vệ",
+        btnClear: "Xóa log",
+        secAuthor: "Tác giả & Mã nguồn",
+        authorRole: "Tác giả · Ảnh đại diện đồng bộ thời gian thực từ GitHub",
+        srcTitle: "Mã nguồn mở (GitHub)",
+        relTitle: "Bản phát hành & Cập nhật OTA",
+        autoLbl: "Tự động theo chế độ",
+        noProcs: "Chưa phát hiện tiến trình chroot AntiGem nào đang chạy.",
+        toastSaved: "Đã áp dụng cài đặt mới",
+        toastApplied: "Đã áp dụng lại cách ly tức thì",
+        toastCleared: "Đã xóa nhật ký"
+      },
+      en: {
+        demoBanner: "Preview mode (opened outside SukiSU Nova / KernelSU / Magisk WebUI).",
+        loading: "Connecting...",
+        activeNormal: "Active · Smooth & Cool",
+        activeWarm: "Thermal Guard Active (Warm)",
+        activeHot: "Overheat Shield (Little Cores)",
+        inactive: "Guard Disabled (Stock Mode)",
+        mTemp: "Battery Temp",
+        mIso: "Chroot Isolated",
+        mRam: "Available RAM",
+        legUi: "UI Exclusive",
+        btnApply: "Optimize Now",
+        btnApplySub: "Re-apply cgroups instantly",
+        btnReap: "Clean Idle Gradle",
+        secProfile: "Anti-Lag & Cooling Profile",
+        pCool: "Ultra Cool",
+        pCoolDesc: "Reserves 2 Big + Prime for UI. Coolest phone & zero stutter.",
+        pBal: "Balanced",
+        pBalDesc: "Recommended. Keeps Prime + 1 Big free for UI while AntiGem stays snappy.",
+        pFast: "Smooth Build",
+        pFastDesc: "More Big cores for faster APK builds while still keeping Prime for UI.",
+        pStock: "Stock",
+        pStockDesc: "Disable isolation and return AntiGem chroot to stock top-app.",
+        secThermal: "Thermal Guard & Utilization Cap",
+        tThermGuard: "Automatic Thermal Guard",
+        tThermGuardDesc: "Automatically steps down CPU cores & uclamp.max when device gets warm.",
+        rUclamp: "Custom uclamp.max Ceiling",
+        rBatt: "Battery Temp Threshold",
+        rSkin: "Skin Temp Threshold",
+        rCpu: "CPU Temp Threshold",
+        secIso: "Process & I/O Isolation",
+        tQuota: "CPU Bandwidth Cap (CFS Quota)",
+        tQuotaDesc: "Prevents heavy builds or loops from saturating all cores simultaneously.",
+        tIo: "Background I/O Isolation (blkio + ionice)",
+        tIoDesc: "Moves git, rg, gradle, npm disk I/O to background queue so UI never stalls.",
+        tProtectUi: "ai.antigem UI Priority Shield",
+        tProtectUiDesc: "Keeps the Android app UI in top-app while isolating only the Linux chroot.",
+        tOom: "OOM Shield for Launcher / SystemUI",
+        tOomDesc: "Raises oom_score_adj slightly for heavy workers only (never touches agy/claude).",
+        tAutoReap: "Auto-Reap Idle GradleDaemon",
+        tAutoReapDesc: "Stops lingering GradleDaemons when free RAM stays below 25% for >10 min.",
+        secProcs: "Live AntiGem Processes",
+        btnReload: "Scan",
+        secLogs: "Activity Log",
+        btnClear: "Clear",
+        secAuthor: "Author & Open Source",
+        authorRole: "Author · Live avatar synced from GitHub",
+        srcTitle: "Open Source Repository (GitHub)",
+        relTitle: "Releases & OTA Updates",
+        autoLbl: "Auto (Profile)",
+        noProcs: "No running AntiGem chroot processes detected.",
+        toastSaved: "Setting applied live",
+        toastApplied: "Isolation re-applied",
+        toastCleared: "Log cleared"
+      }
+    };
+
+    const $ = id => document.getElementById(id);
+
+    function t(key) {
+      return (I18N[curLang] && I18N[curLang][key]) || I18N.vi[key] || key;
+    }
+
+    function applyLanguage(lang) {
+      curLang = lang === "en" ? "en" : "vi";
+      document.documentElement.lang = curLang;
+      $("langBtn").textContent = curLang.toUpperCase();
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        el.textContent = t(el.getAttribute("data-i18n"));
+      });
+      if (lastState) renderStatus(lastState);
+    }
+
+    function applyTheme(mode) {
+      curTheme = mode;
+      document.documentElement.setAttribute("data-theme", mode);
+      localStorage.setItem("ag_theme", mode);
+      $("themeBtn").textContent = mode === "dark" ? "☾" : mode === "light" ? "☀" : "◐";
+    }
+
+    let toastTimer = 0;
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    // ---- SukiSU Nova / KernelSU / APatch / Magisk exec bridge ----
+    function callExec(cmd, done) {
+      const cbName = "__ags_cb_" + Date.now() + "_" + (++cbSeq);
+      window[cbName] = (errno, stdout, stderr) => {
+        delete window[cbName];
+        done({ errno, stdout: String(stdout || ""), stderr: String(stderr || "") });
+      };
+      const t0 = performance.now();
+      ksu.exec(cmd, "{}", cbName);
+      if (performance.now() - t0 > 120 && !spawnBroken && typeof ksu.spawn === "function") useSpawn = true;
+    }
+
+    function callSpawn(cmd, done) {
+      const cbName = "__ags_sp_" + Date.now() + "_" + (++cbSeq);
+      const out = [], err = [];
+      window[cbName] = {
+        stdout: {
+          emit: (ev, line) => {
+            if (ev !== "data") return;
+            if (String(line).trim() !== END_MARK) { out.push(String(line)); return; }
+            setTimeout(() => { delete window[cbName]; }, 4000);
+            done({ errno: 0, stdout: out.join("\n").split(LINE_SEP).join("\n"), stderr: err.join("\n") });
+          }
+        },
+        stderr: { emit: (ev, line) => { if (ev === "data") err.push(String(line)); } },
+        emit: () => {}
+      };
+      ksu.spawn(`{ ${cmd}; } | tr '\\n' '\\036'; echo; echo ${END_MARK}`, "[]", "{}", cbName);
+    }
+
+    function execShell(cmd, timeoutMs, forceExec) {
+      if (typeof ksu === "undefined" || typeof ksu.exec !== "function") {
+        return Promise.reject(new Error("NO_KSU"));
+      }
+      return new Promise((resolve, reject) => {
+        const viaSpawn = useSpawn && !forceExec;
+        let timer = 0, settled = false;
+        (viaSpawn ? callSpawn : callExec)(cmd, res => {
+          settled = true;
+          clearTimeout(timer);
+          resolve(res);
+        });
+        if (settled) return;
+        timer = setTimeout(() => {
+          if (viaSpawn) { spawnBroken = true; useSpawn = false; }
+          reject(new Error("TIMEOUT"));
+        }, timeoutMs || 20000);
+      });
+    }
+
+    function runEngine(args, timeoutMs, forceExec) {
+      return execShell(`${ENGINE_CMD} ${args}`, timeoutMs || 20000, forceExec);
+    }
+
+    // Lệnh chỉ đọc (tối ưu cho SukiSU Nova): SukiSU Nova thường bỏ qua lệnh gửi quá sớm khi vừa mở WebUI,
+    // nên nếu chưa nhận phản hồi sau 900ms sẽ tự gửi thêm và nhận kết quả trả về đầu tiên.
+    function readEngine(args) {
+      const waits = lastState ? [1800, 4000, 9000] : [900, 1500, 3000, 7000];
+      return new Promise((resolve, reject) => {
+        let i = 0, over = false, timer = 0;
+        const attempt = () => {
+          if (over) return;
+          if (i === waits.length) { over = true; reject(new Error("NO_REPLY")); return; }
+          const n = i++;
+          if (n === 2 && !lastState) {
+            $("statusMeta").textContent = curLang === "vi" ? "Đang thử kết nối lại với SukiSU / root..." : "Retrying root bridge...";
+          }
+          runEngine(args, 18000, n > 0).then(res => {
+            if (over) return;
+            over = true;
+            clearTimeout(timer);
+            if (n > 0 && useSpawn) { spawnBroken = true; useSpawn = false; }
+            resolve(res);
+          }, e => {
+            if (over || e.message === "TIMEOUT") return;
+            over = true;
+            clearTimeout(timer);
+            reject(e);
+          });
+          if (!over) timer = setTimeout(attempt, waits[n]);
+        };
+        attempt();
+      });
+    }
+
+    function parseKV(text) {
+      const obj = {};
+      String(text || "").split(/\r?\n/).forEach(line => {
+        const idx = line.indexOf("=");
+        if (idx > 0) obj[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+      });
+      return obj;
+    }
+
+    function parseCpuSet(rangeStr) {
+      const set = new Set();
+      if (!rangeStr || rangeStr === "none") return set;
+      rangeStr.split(",").forEach(part => {
+        const p = part.trim();
+        if (!p) return;
+        if (p.includes("-")) {
+          const [a, b] = p.split("-").map(Number);
+          for (let i = a; i <= b; i++) set.add(i);
+        } else {
+          set.add(Number(p));
+        }
+      });
+      return set;
+    }
+
+    function renderCpuGrid(st) {
+      const grid = $("cpuGrid");
+      const bgSet = parseCpuSet(st.BG_CPUS);
+      const hvSet = parseCpuSet(st.HEAVY_CPUS);
+      const uiSet = parseCpuSet(st.UI_RESERVED_CPUS);
+      const freqs = String(st.CPU_FREQ_LIST || "").split(",").filter(Boolean);
+
+      $("cpuSummary").textContent = `CPU ${st.NCPU || 8} · UI: ${st.UI_RESERVED_CPUS || "none"} · BG: ${st.BG_CPUS || "-"} · Heavy: ${st.HEAVY_CPUS || "-"}`;
+      grid.innerHTML = "";
+
+      freqs.forEach(item => {
+        const [idStr, fm] = item.split(":");
+        const id = Number(idStr);
+        const [curM, maxM] = (fm || "0/1").split("/").map(Number);
+        const pct = Math.min(100, Math.max(4, Math.round((curM / (maxM || 1)) * 100)));
+
+        let role = "core", roleTxt = "Core";
+        if (uiSet.has(id)) { role = "ui"; roleTxt = "UI"; }
+        else if (hvSet.has(id)) { role = "heavy"; roleTxt = "Heavy"; }
+        else if (bgSet.has(id)) { role = "core"; roleTxt = "Core"; }
+
+        const div = document.createElement("div");
+        div.className = "core-chip " + role;
+        div.innerHTML = `
+          <div class="core-top">
+            <span>C${id}</span>
+            <span class="core-role ${role}">${roleTxt}</span>
+          </div>
+          <div class="core-bar"><i style="width:${pct}%"></i></div>
+          <div class="core-mhz">${curM} / ${maxM} MHz</div>
+        `;
+        grid.appendChild(div);
+      });
+    }
+
+    function renderStatus(st) {
+      lastState = st;
+      $("verPill").textContent = "v" + (st.MOD_VER || MOD_VER);
+      $("deviceLine").textContent = `${st.DEVICE || "Android"} · ${st.SOC || "ARM64"} · ${st.NCPU || "?"} CPU`;
+
+      const active = st.ENABLED === "1" && st.PROFILE !== "stock";
+      const dot = $("statusDot");
+      dot.className = "status-dot";
+      if (!active) {
+        dot.classList.add("off");
+        $("statusTitle").textContent = t("inactive");
+      } else if (st.THERMAL_STATE === "hot") {
+        dot.classList.add("hot");
+        $("statusTitle").textContent = t("activeHot");
+      } else if (st.THERMAL_STATE === "warm") {
+        dot.classList.add("warm");
+        $("statusTitle").textContent = t("activeWarm");
+      } else {
+        $("statusTitle").textContent = t("activeNormal");
+      }
+
+      const dTxt = st.DAEMON_RUNNING === "1" ? `Daemon #${st.DAEMON_PID}` : "Daemon OFF";
+      $("statusMeta").textContent = `${dTxt} · uclamp ${st.BG_UCLAMP}%/${st.HEAVY_UCLAMP}% · nice +${st.BG_NICE}/+${st.HEAVY_NICE}`;
+      $("swEnabled").checked = st.ENABLED === "1";
+
+      const batt10 = Number(st.TEMP_BATT_10 || 0);
+      const battStr = batt10 > 0 ? (batt10 / 10).toFixed(1) + "°C" : "--°C";
+      $("mTempVal").textContent = battStr;
+      $("mTempVal").style.color = st.THERMAL_STATE === "hot" ? "var(--red)" : st.THERMAL_STATE === "warm" ? "var(--orange)" : "";
+      $("mTempSub").textContent = `Skin ${st.TEMP_SKIN_C || 0}°C · CPU ${st.TEMP_CPU_C || 0}°C`;
+
+      const iso = Number(st.ANTIGEM_ISOLATED_CNT || 0);
+      const tot = Number(st.ANTIGEM_CHROOT_TOTAL || 0);
+      $("mIsoVal").textContent = `${iso}/${tot}`;
+      $("mIsoSub").textContent = `${st.ANTIGEM_RSS_MB || 0} MB · UI ${st.ANTIGEM_UI_PID && st.ANTIGEM_UI_PID !== "0" ? "#" + st.ANTIGEM_UI_PID : "--"}`;
+
+      const avGb = (Number(st.MEM_AVAIL_MB || 0) / 1024).toFixed(1);
+      const totGb = (Number(st.MEM_TOTAL_MB || 0) / 1024).toFixed(1);
+      const swGb = (Number(st.SWAP_USED_MB || 0) / 1024).toFixed(1);
+      $("mRamVal").textContent = `${avGb}/${totGb}G`;
+      $("mRamSub").textContent = `Swap ${swGb} GB`;
+
+      const gCnt = Number(st.GRADLE_CNT || 0);
+      const gMb = Number(st.GRADLE_RSS_MB || 0);
+      $("reapSub").textContent = `${gCnt} daemon · ${gMb} MB`;
+
+      $("effBadge").textContent = st.EFFECTIVE_PROFILE || st.PROFILE || "balanced";
+      document.querySelectorAll(".prof-card").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-profile") === st.PROFILE);
+      });
+
+      $("swTherm").checked = st.THERMAL_GUARD === "1";
+      $("swQuota").checked = st.QUOTA_ENABLE === "1";
+      $("swIo").checked = st.IO_ISOLATE === "1";
+      $("swProtectUi").checked = st.PROTECT_UI === "1";
+      $("swOom").checked = st.OOM_GUARD === "1";
+      $("swAutoReap").checked = st.AUTO_REAP_GRADLE === "1";
+
+      const cu = Number(st.CUSTOM_UCLAMP || 0);
+      $("rngUclamp").value = cu;
+      $("valUclamp").textContent = cu >= 25 ? `${cu}%` : t("autoLbl");
+
+      const tb = Number(st.THERM_BATT_C || 40);
+      $("rngBatt").value = tb;
+      $("valBatt").textContent = `${tb}°C`;
+
+      const ts = Number(st.THERM_SKIN_C || 45);
+      $("rngSkin").value = ts;
+      $("valSkin").textContent = `${ts}°C`;
+
+      const tc = Number(st.THERM_CPU_C || 76);
+      $("rngCpu").value = tc;
+      $("valCpu").textContent = `${tc}°C`;
+
+      renderCpuGrid(st);
+
+      const caps = [
+        ["cpuset", st.CGROUP_CPUSET_OK === "1"],
+        ["cpuctl", st.CGROUP_CPUCTL_OK === "1"],
+        ["uclamp", st.CGROUP_UCLAMP_OK === "1"],
+        ["quota",  st.CGROUP_QUOTA_OK === "1"],
+        ["blkio",  st.CGROUP_BLKIO_OK === "1"]
+      ];
+      $("capPills").innerHTML = caps.map(([name, ok]) =>
+        `<span class="cap-pill ${ok ? "ok" : ""}">${ok ? "✓" : "·"} ${name}</span>`
+      ).join("");
+    }
+
+    function renderProcs(raw) {
+      const box = $("procList");
+      const lines = String(raw || "").split(/\r?\n/).filter(l => l.includes("|"));
+      if (!lines.length) {
+        box.innerHTML = `<div class="row-desc" style="padding:6px 2px">${t("noProcs")}</div>`;
+        return;
+      }
+      // Sắp xếp: UI trước, rồi Core, rồi Heavy theo RSS giảm dần
+      // Format v1.1.0: PID|TIER|COMM|RSS_MB|NICE|CPUS_ALLOWED|CG_CPUSET|CG_CPU|ISOLATED
+      const rows = lines.map(l => {
+        const parts = l.split("|");
+        if (parts.length >= 9) {
+          const [pid, tier, comm, rss, nice, cpus, cgCs, cgCp, iso] = parts;
+          return { pid, tier, comm, rss: Number(rss || 0), nice, cpus, cgCs, cgCp, iso };
+        }
+        const [pid, tier, comm, rss, cpus, cgCs, cgCp, iso] = parts;
+        return { pid, tier, comm, rss: Number(rss || 0), nice: "0", cpus, cgCs, cgCp, iso };
+      }).sort((a, b) => {
+        const rank = x => x.tier === "9" ? 0 : x.tier === "1" ? 1 : 2;
+        return rank(a) - rank(b) || b.rss - a.rss;
+      });
+
+      box.innerHTML = rows.map(r => {
+        const tCls = r.tier === "9" ? "ui" : r.tier === "1" ? "core" : "heavy";
+        const tLbl = r.tier === "9" ? "UI top-app" : r.tier === "1" ? "Core" : "Heavy";
+        const mark = r.tier === "9" ? "🛡" : r.iso === "1" ? "✓" : "•";
+        const niNum = Number(r.nice || 0);
+        const niStr = niNum >= 0 ? `+${niNum}` : `${niNum}`;
+        return `
+          <div class="proc-item">
+            <div class="proc-left">
+              <div class="proc-name">
+                <span>${mark} ${r.comm}</span>
+                <span class="tier-tag ${tCls}">${tLbl}</span>
+                <span style="color:var(--label-3);font-weight:500">#${r.pid} · ni ${niStr}</span>
+              </div>
+              <div class="proc-cg">cpuset:${r.cgCs} · cpu:${r.cgCp}</div>
+            </div>
+            <div class="proc-right">
+              <div class="proc-rss">${r.rss} MB</div>
+              <div class="proc-cpus">CPU ${r.cpus}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function loadDemoData() {
+      isDemo = true;
+      $("demoBanner").classList.add("show");
+      renderStatus({
+        MOD_VER, DAEMON_RUNNING: "1", DAEMON_PID: "4821", ENABLED: "1",
+        PROFILE: "balanced", EFFECTIVE_PROFILE: "balanced", THERMAL_STATE: "normal",
+        DEVICE: "vivo V2352A", SOC: "SM8635 (8s Gen 3)", NCPU: "8",
+        BG_CPUS: "0-5", HEAVY_CPUS: "0-4", UI_RESERVED_CPUS: "6-7",
+        BG_UCLAMP: "68", HEAVY_UCLAMP: "52", BG_NICE: "6", HEAVY_NICE: "12",
+        CGROUP_CPUSET_OK: "1", CGROUP_CPUCTL_OK: "1", CGROUP_UCLAMP_OK: "1",
+        CGROUP_QUOTA_OK: "1", CGROUP_BLKIO_OK: "1",
+        TEMP_BATT_10: "364", TEMP_SKIN_C: "39", TEMP_CPU_C: "46",
+        MEM_TOTAL_MB: "11400", MEM_AVAIL_MB: "3920", SWAP_USED_MB: "5120",
+        ANTIGEM_UI_PID: "13516", ANTIGEM_CHROOT_TOTAL: "7", ANTIGEM_ISOLATED_CNT: "7",
+        ANTIGEM_RSS_MB: "412", GRADLE_CNT: "1", GRADLE_RSS_MB: "68",
+        CPU_FREQ_LIST: "0:1516/2016,1:1344/2016,2:1612/2016,3:1881/2803,4:1881/2803,5:1651/2803,6:960/2803,7:768/3014",
+        THERMAL_GUARD: "1", THERM_BATT_C: "40", THERM_SKIN_C: "45", THERM_CPU_C: "76", CUSTOM_UCLAMP: "0",
+        QUOTA_ENABLE: "1", IO_ISOLATE: "1", PROTECT_UI: "1", OOM_GUARD: "1", AUTO_REAP_GRADLE: "0"
+      });
+      renderProcs([
+        "13516|9|ai.antigem|280|-10|3-7|/top-app|/top-app|9",
+        "733|1|agy|196|6|0-5|/antigem_bg|/antigem_bg|1",
+        "685|1|opencode|98|6|0-5|/antigem_bg|/antigem_bg|1",
+        "542|1|agy_ide_bridge|22|6|0-5|/antigem_bg|/antigem_bg|1",
+        "12487|2|java|68|12|0-4|/antigem_heavy|/antigem_heavy|1"
+      ].join("\n"));
+      $("logBox").textContent = "[17:25:01] daemon started (pid=4821, ver=1.1.0, renice=delta)\n[17:25:02] apply profile=balanced therm=normal cpus=0-5/0-4 uclamp=68/52 nice=6/12 core=4 heavy=3 moved=7";
+    }
+
+    async function refreshAll(silent) {
+      if (isLoading && Date.now() - loadStartedAt < 25000) return;
+      isLoading = true;
+      loadStartedAt = Date.now();
+      try {
+        const res = await readEngine("bundle");
+        const raw = String(res.stdout || "");
+        if (!raw.includes("MOD_VER=")) {
+          throw new Error(res.stderr ? res.stderr.trim().slice(0, 120) : "EMPTY_OUTPUT");
+        }
+        const pIdx = raw.indexOf("===PROCS===");
+        const lIdx = raw.indexOf("===LOGS===");
+        const statusPart = pIdx >= 0 ? raw.slice(0, pIdx) : raw;
+        const procsPart = (pIdx >= 0 && lIdx > pIdx) ? raw.slice(pIdx + 11, lIdx) : "";
+        const logsPart = lIdx >= 0 ? raw.slice(lIdx + 10) : "";
+
+        const st = parseKV(statusPart);
+        if (st.LANG_UI === "vi" || st.LANG_UI === "en") applyLanguage(st.LANG_UI);
+        renderStatus(st);
+        renderProcs(procsPart);
+        $("logBox").textContent = (logsPart || "--").trim();
+      } catch (e) {
+        if (e && e.message === "NO_KSU") {
+          loadDemoData();
+        } else {
+          const msg = (e && e.message) ? e.message : String(e);
+          if (!lastState) {
+            $("statusTitle").textContent = curLang === "vi" ? "Chưa kết nối được module" : "Cannot reach module";
+            $("statusMeta").textContent = curLang === "vi"
+              ? `Chi tiết: ${msg} · Hãy bấm ↻ hoặc khởi động lại máy`
+              : `Detail: ${msg} · Tap ↻ or reboot device`;
+          }
+          if (!silent) showToast("Lỗi: " + msg);
+        }
+      } finally {
+        isLoading = false;
+      }
+    }
+
+    function setSetting(key, val) {
+      if (isDemo) {
+        if (lastState) {
+          lastState[key] = String(val);
+          if (key === "PROFILE") lastState.EFFECTIVE_PROFILE = String(val);
+          renderStatus(lastState);
+        }
+        showToast(t("toastSaved"));
+        return Promise.resolve();
+      }
+      writeChain = writeChain.then(async () => {
+        try {
+          await runEngine(`set ${key} ${val}`, 20000, true);
+          showToast(t("toastSaved"));
+          await refreshAll(true);
+        } catch (e) {
+          showToast("ERR: " + (e && e.message ? e.message : e));
+        }
+      });
+      return writeChain;
+    }
+
+    // Bindings
+    $("themeBtn").onclick = () => {
+      const next = curTheme === "auto" ? "dark" : curTheme === "dark" ? "light" : "auto";
+      applyTheme(next);
+    };
+
+    $("langBtn").onclick = () => {
+      const next = curLang === "vi" ? "en" : "vi";
+      applyLanguage(next);
+      if (!isDemo) runEngine(`set LANG_UI ${next}`, 12000, true).catch(() => {});
+    };
+
+    $("refreshBtn").onclick = () => { syncGitHubAuthor(); refreshAll(false); };
+    $("btnReloadProcs").onclick = () => refreshAll(false);
+
+    $("swEnabled").onchange = e => setSetting("ENABLED", e.target.checked ? "1" : "0");
+    $("swTherm").onchange = e => setSetting("THERMAL_GUARD", e.target.checked ? "1" : "0");
+    $("swQuota").onchange = e => setSetting("QUOTA_ENABLE", e.target.checked ? "1" : "0");
+    $("swIo").onchange = e => setSetting("IO_ISOLATE", e.target.checked ? "1" : "0");
+    $("swProtectUi").onchange = e => setSetting("PROTECT_UI", e.target.checked ? "1" : "0");
+    $("swOom").onchange = e => setSetting("OOM_GUARD", e.target.checked ? "1" : "0");
+    $("swAutoReap").onchange = e => setSetting("AUTO_REAP_GRADLE", e.target.checked ? "1" : "0");
+
+    document.querySelectorAll(".prof-card").forEach(btn => {
+      btn.onclick = () => setSetting("PROFILE", btn.getAttribute("data-profile"));
+    });
+
+    $("rngUclamp").oninput = e => {
+      let v = Number(e.target.value);
+      if (v > 0 && v < 25) v = 25;
+      $("valUclamp").textContent = v >= 25 ? `${v}%` : t("autoLbl");
+    };
+    $("rngUclamp").onchange = e => {
+      let v = Number(e.target.value);
+      if (v > 0 && v < 25) { v = 25; e.target.value = 25; }
+      setSetting("CUSTOM_UCLAMP", String(v));
+    };
+
+    $("rngBatt").oninput = e => { $("valBatt").textContent = `${e.target.value}°C`; };
+    $("rngBatt").onchange = e => setSetting("THERM_BATT_C", e.target.value);
+
+    $("rngSkin").oninput = e => { $("valSkin").textContent = `${e.target.value}°C`; };
+    $("rngSkin").onchange = e => setSetting("THERM_SKIN_C", e.target.value);
+
+    $("rngCpu").oninput = e => { $("valCpu").textContent = `${e.target.value}°C`; };
+    $("rngCpu").onchange = e => setSetting("THERM_CPU_C", e.target.value);
+
+    $("btnApply").onclick = async () => {
+      if (isDemo) { showToast(t("toastApplied")); return; }
+      try {
+        await runEngine("apply", 20000, true);
+        showToast(t("toastApplied"));
+        await refreshAll(true);
+      } catch (e) { showToast("ERR: " + e.message); }
+    };
+
+    $("btnReap").onclick = async () => {
+      if (isDemo) { showToast("Đã dọn 1 daemon (~68 MB)"); return; }
+      try {
+        const res = await runEngine("reap_daemons --drop-cache", 20000, true);
+        const kv = parseKV(res.stdout);
+        showToast(curLang === "vi"
+          ? `Đã dừng ${kv.KILLED || 0} daemon · Giải phóng ~${kv.FREED_MB || 0} MB`
+          : `Stopped ${kv.KILLED || 0} daemon(s) · Freed ~${kv.FREED_MB || 0} MB`);
+        await refreshAll(true);
+      } catch (e) { showToast("ERR: " + e.message); }
+    };
+
+    $("btnClearLogs").onclick = async () => {
+      if (isDemo) { $("logBox").textContent = "(Trống)"; showToast(t("toastCleared")); return; }
+      try {
+        await runEngine("clear_logs", 12000, true);
+        $("logBox").textContent = "(Trống)";
+        showToast(t("toastCleared"));
+      } catch (e) {}
+    };
+
+    // ---- Real-time GitHub Author & Avatar Sync (@huyzxr) ----
+    const GITHUB_USER = "huyzxr";
+    const ALLOWED_EXT_URLS = new Set([
+      "https://github.com/huyzxr",
+      "https://github.com/huyzxr/AntiGem-Smooth",
+      "https://github.com/huyzxr/AntiGem-Smooth/releases"
+    ]);
+
+    function setAuthorAvatarUrl(url) {
+      const img = $("authorAvatarImg");
+      if (!img || !url) return;
+      const sep = url.includes("?") ? "&" : "?";
+      const freshUrl = `${url}${sep}s=160&t=${Date.now()}`;
+      const pre = new Image();
+      pre.referrerPolicy = "no-referrer";
+      pre.onload = () => {
+        img.src = freshUrl;
+        img.classList.add("loaded");
+      };
+      pre.src = freshUrl;
+    }
+
+    async function syncGitHubAuthor() {
+      const fallbackUrl = `https://avatars.githubusercontent.com/${GITHUB_USER}`;
+      try {
+        const res = await fetch(`https://api.github.com/users/${GITHUB_USER}`, {
+          cache: "no-store",
+          headers: { Accept: "application/vnd.github+json" }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const nameEl = $("authorName");
+          if (nameEl && data.login) {
+            nameEl.textContent = (data.name && data.name.toLowerCase() !== data.login.toLowerCase())
+              ? `${data.name} (@${data.login})`
+              : `@${data.login}`;
+          }
+          const badge = $("authorSyncBadge");
+          if (badge) badge.textContent = "GitHub Live";
+          setAuthorAvatarUrl(data.avatar_url || fallbackUrl);
+          return;
+        }
+      } catch (e) {}
+      setAuthorAvatarUrl(fallbackUrl);
+    }
+
+    document.querySelectorAll("a[data-ext-url]").forEach(link => {
+      link.addEventListener("click", ev => {
+        const url = link.dataset.extUrl;
+        if (!ALLOWED_EXT_URLS.has(url)) return;
+        if (typeof ksu !== "undefined" && typeof ksu.exec === "function") {
+          ev.preventDefault();
+          execShell(`am start --user 0 -a android.intent.action.VIEW -d "${url}"`, 8000, true).catch(() => {
+            window.open(url, "_blank", "noopener");
+          });
+        }
+      });
+    });
+
+    ["touchstart", "touchmove", "scroll"].forEach(ev =>
+      window.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true })
+    );
+
+    // Init
+    applyTheme(curTheme);
+    applyLanguage((navigator.language || "vi").toLowerCase().startsWith("en") ? "en" : "vi");
+    syncGitHubAuthor();
+    setTimeout(() => refreshAll(true), 160);
+    setInterval(() => {
+      if (!isDemo && document.visibilityState === "visible" && Date.now() - lastTouch > 1500) {
+        refreshAll(true);
+      }
+    }, 8000);
+  </script>
+</body>
+</html>

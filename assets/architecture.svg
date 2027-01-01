@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430" fill="none">
+  <defs>
+    <linearGradient id="bg2" x1="0" y1="0" x2="1200" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="redCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff453a" stop-opacity="0.15"/>
+      <stop offset="100%" stop-color="#ff453a" stop-opacity="0.04"/>
+    </linearGradient>
+    <linearGradient id="greenCard" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a84ff" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#30d158" stop-opacity="0.06"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="430" rx="24" fill="url(#bg2)" stroke="#ffffff" stroke-opacity="0.1"/>
+
+  <text x="600" y="46" text-anchor="middle" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="22" font-weight="800">Kiến Trúc Cách Ly Cgroup 3 Tầng (3-Tier Isolation)</text>
+  <text x="600" y="70" text-anchor="middle" fill="#94a3b8" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="13.5">So sánh trực tiếp trước và sau khi cài AntiGem Smooth &amp; Cool Guard</text>
+
+  <!-- LEFT: BEFORE -->
+  <g transform="translate(36, 94)">
+    <rect x="0" y="0" width="540" height="304" rx="20" fill="url(#redCard)" stroke="#ff453a" stroke-opacity="0.42" stroke-width="1.2"/>
+    <text x="24" y="34" fill="#ff6961" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="800">TRƯỚC KHI CÀI — Mọi thứ dồn chung vào top-app</text>
+
+    <rect x="24" y="54" width="492" height="106" rx="14" fill="#18121a" stroke="#ff453a" stroke-opacity="0.35"/>
+    <text x="42" y="80" fill="#fca5a5" font-family="ui-monospace,monospace" font-size="13" font-weight="700">cpuset:/top-app (CPU 0–7) · cpu:/top-app · blkio:/top</text>
+    <text x="42" y="106" fill="#e2e8f0" font-family="-apple-system,sans-serif" font-size="13">• SurfaceFlinger, SystemUI, Launcher, ai.antigem</text>
+    <text x="42" y="128" fill="#fca5a5" font-family="-apple-system,sans-serif" font-size="13">• agy, claude, opencode, bash, node, java (Gradle), git, rg</text>
+    <text x="42" y="148" fill="#f87171" font-family="ui-monospace,monospace" font-size="11.5">→ Tranh trực tiếp nhân Prime X4 (3.0GHz) &amp; 4 Big (2.8GHz) + UFS I/O</text>
+
+    <g transform="translate(24, 180)">
+      <rect x="0" y="0" width="238" height="100" rx="14" fill="#1c1115" stroke="#ff453a" stroke-opacity="0.28"/>
+      <text x="16" y="28" fill="#ff6961" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Nóng máy bất thường</text>
+      <text x="16" y="52" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">WALT boost đẩy 4 nhân Big</text>
+      <text x="16" y="70" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">lên 2803 MHz → CPU 75–84°C</text>
+      <text x="16" y="88" fill="#f87171" font-family="-apple-system,sans-serif" font-size="12">→ Dính thermal throttling!</text>
+
+      <rect x="254" y="0" width="238" height="100" rx="14" fill="#1c1115" stroke="#ff453a" stroke-opacity="0.28"/>
+      <text x="270" y="28" fill="#ff6961" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Khựng &amp; Lag cảm ứng</text>
+      <text x="270" y="52" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">Gradle/Node/rg chạy nice 0</text>
+      <text x="270" y="70" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">cùng hàng đợi blkio:/top</text>
+      <text x="270" y="88" fill="#f87171" font-family="-apple-system,sans-serif" font-size="12">→ UI mất khung hình liên tục</text>
+    </g>
+  </g>
+
+  <!-- CENTER ARROW -->
+  <g transform="translate(585, 224)">
+    <path d="M0 16 H26 M18 8 L28 16 L18 24" stroke="#30d158" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- RIGHT: AFTER -->
+  <g transform="translate(624, 94)">
+    <rect x="0" y="0" width="540" height="304" rx="20" fill="url(#greenCard)" stroke="#30d158" stroke-opacity="0.45" stroke-width="1.2"/>
+    <text x="24" y="34" fill="#5ce67d" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif" font-size="16" font-weight="800">SAU KHI CÀI — Cách ly 3 tầng + Thermal Guard</text>
+
+    <!-- Tier 0 -->
+    <rect x="24" y="50" width="492" height="68" rx="13" fill="#0d1b2e" stroke="#0a84ff" stroke-opacity="0.65"/>
+    <text x="40" y="73" fill="#64b5ff" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Tầng 0 · UI Android (Bảo vệ tuyệt đối)</text>
+    <text x="40" y="95" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11.5">ai.antigem, SurfaceFlinger, SystemUI → Giữ riêng Prime + Big (C6–C7)</text>
+    <text x="40" y="111" fill="#7cc4ff" font-family="ui-monospace,monospace" font-size="10.5">cpuset:/top-app · Không bao giờ bị chroot tranh CPU/I/O</text>
+
+    <!-- Tier 1 -->
+    <rect x="24" y="130" width="492" height="68" rx="13" fill="#14142b" stroke="#5e5ce6" stroke-opacity="0.65"/>
+    <text x="40" y="153" fill="#a5a4ff" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Tầng 1 · Core Chroot (antigem_bg)</text>
+    <text x="40" y="175" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11.5">agy_ide_bridge, agy, claude, opencode, codex → CPU 0–5</text>
+    <text x="40" y="191" fill="#c4b5fd" font-family="ui-monospace,monospace" font-size="10.5">uclamp.min=0 · uclamp.max=68% · nice +6 · Stream nhanh, không đốt X4</text>
+
+    <!-- Tier 2 -->
+    <rect x="24" y="210" width="492" height="74" rx="13" fill="#0d2118" stroke="#30d158" stroke-opacity="0.65"/>
+    <text x="40" y="233" fill="#5ce67d" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Tầng 2 · Heavy Workers (antigem_heavy + blkio/background)</text>
+    <text x="40" y="255" fill="#e2e8f0" font-family="ui-monospace,monospace" font-size="11.5">java/Gradle, javac, node, python, clang, rg, git, bash → CPU 0–4</text>
+    <text x="40" y="272" fill="#86efac" font-family="ui-monospace,monospace" font-size="10.5">uclamp.max=52% · CFS Quota · nice +12 · ionice idle · Thermal Guard</text>
+  </g>
+</svg>
