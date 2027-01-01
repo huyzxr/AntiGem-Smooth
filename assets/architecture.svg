@@ -33,9 +33,9 @@
     <g transform="translate(24, 180)">
       <rect x="0" y="0" width="238" height="100" rx="14" fill="#1c1115" stroke="#ff453a" stroke-opacity="0.28"/>
       <text x="16" y="28" fill="#ff6961" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Chữ của AI ra khựng</text>
-      <text x="16" y="52" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">GPU ngủ sau 80 ms, nên mỗi</text>
-      <text x="16" y="70" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">lần chữ ra phải thức dậy lại</text>
-      <text x="16" y="88" fill="#f87171" font-family="-apple-system,sans-serif" font-size="12">→ Trễ 10–17 ms mỗi lần</text>
+      <text x="16" y="52" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">GPU ngủ sau 80 ms, nên chữ</text>
+      <text x="16" y="70" fill="#cbd5e1" font-family="-apple-system,sans-serif" font-size="12">ra hay phải chờ nó thức dậy</text>
+      <text x="16" y="88" fill="#f87171" font-family="-apple-system,sans-serif" font-size="12">→ Mỗi lần chờ mất 10–17 ms</text>
 
       <rect x="254" y="0" width="238" height="100" rx="14" fill="#1c1115" stroke="#ff453a" stroke-opacity="0.28"/>
       <text x="270" y="28" fill="#ff6961" font-family="-apple-system,sans-serif" font-size="13.5" font-weight="700">Khựng &amp; Lag cảm ứng</text>

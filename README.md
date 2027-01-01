@@ -41,7 +41,7 @@ Trên Android, mọi tiến trình Linux chroot do AntiGem khởi chạy mặc �
 | **`cpu:/top-app` (WALT / `uclamp` boost)** | Mọi lệnh shell/CLI ngắn đều kích xung nhân Big/Prime lên kịch trần (`2.8–3.0 GHz`) → nóng máy nhanh → dính thermal throttling bóp xung toàn hệ thống. |
 | **Lệnh nặng chạy nhiều tiến trình cùng lúc** | Build, `rg`, `git`, `npm`, `gradle` chia đều CPU với luồng vẽ màn hình → mất khung hình. |
 | **`GradleDaemon` treo nền** | Giữ heap `2–3 GB`, gây áp lực nén/xả zRAM (`kswapd0`) và ngốn CPU âm ỉ. |
-| **GPU ngủ giữa hai lần chữ hiện ra** | Chữ của AI ra khoảng 10 lần mỗi giây, còn GPU ngủ sau `80 ms` không có việc và mất `10–17 ms` để thức dậy → gần như lần nào cũng trễ khung hình. |
+| **GPU ngủ giữa hai lần chữ hiện ra** | Chữ của AI ra khoảng 10 lần mỗi giây, còn GPU ngủ sau `80 ms` không có việc và mất `10–17 ms` để thức dậy → khoảng 30–47% số lần chữ ra sau một quãng nghỉ phải chờ GPU, nên bị trễ khung hình. |
 | **Luồng vẽ của AntiGem chạy ở xung thấp** | Mỗi lần chỉ có chút việc nên Android không tăng xung → vẽ chậm đúng lúc cần nhanh. |
 
 ---

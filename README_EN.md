@@ -39,7 +39,7 @@ On Android, Linux chroot processes launched by AntiGem inherit the foreground ap
 - **Unnecessary Frequency Boosts**: `cpu:/top-app` triggers WALT/`uclamp` boost, pegging Big/Prime cores to 2.8–3.0 GHz even for short shell commands, causing rapid thermal buildup and system-wide thermal throttling.
 - **Many processes at once**: Builds, `rg`, `git`, `npm` and `gradle` share the CPU equally with the threads that draw the screen, so frames get lost.
 - **Idle Build Daemons**: Lingering `GradleDaemon` / `KotlinCompileDaemon` instances hold 2–3 GB heap and keep zRAM swapping (`kswapd0`) busy.
-- **The GPU falls asleep between two pieces of text**: AI text arrives about 10 times per second, but the GPU sleeps after `80 ms` without work and needs `10–17 ms` to wake up, so almost every update is late.
+- **The GPU falls asleep between two pieces of text**: AI text arrives about 10 times per second, but the GPU sleeps after `80 ms` without work and needs `10–17 ms` to wake up. About 30–47% of the updates after a pause had to wait for it and came late.
 - **AntiGem's drawing threads run at low clocks**: each update is a tiny bit of work, so Android does not raise the clock when it is needed.
 
 ---
