@@ -1,7 +1,7 @@
 id=antigem_smooth_huyzxr
 name=AntiGem Smooth
-version=1.4.0
-versionCode=10400
+version=1.5.0
+versionCode=10500
 author=@huyzxr
 description=Giu AntiGem muot khi chay lenh, build va khi AI tra loi: dua lenh nang vao nhom CPU rieng, tang toc phan ve khi AntiGem dang o tren man hinh. Ho tro SukiSU Nova / KernelSU / APatch / Magisk + WebUI Liquid Glass.
 updateJson=https://raw.githubusercontent.com/huyzxr/AntiGem-Smooth/main/update.json

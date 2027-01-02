@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="AntiGem Smooth v1.4.0 Banner" width="100%" />
+  <img src="assets/banner.svg" alt="AntiGem Smooth v1.5.0 Banner" width="100%" />
 
   <br/><br/>
 
@@ -16,7 +16,7 @@
   <br/>
 
   **[🌐 Trang Giới Thiệu & Demo WebUI Trực Tiếp](https://huyzxr.github.io/AntiGem-Smooth/)** ·
-  **[⬇️ Tải Module (.zip) v1.4.0](https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.4.0/AntiGem_Smooth_v1.4.0_huyzxr.zip)** ·
+  **[⬇️ Tải Module (.zip) v1.5.0](https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.5.0/AntiGem_Smooth_v1.5.0_huyzxr.zip)** ·
   **[📜 Changelog](CHANGELOG.md)**
 
 </div>
@@ -89,7 +89,22 @@ Có công tắc riêng trên WebUI, mặc định bật. Dịch vụ nền tự 
 1. **Giữ GPU không ngủ giữa hai lần chữ hiện ra**: thời gian chờ trước khi GPU ngủ tăng từ `80` lên `300 ms` (máy dùng GPU Adreno).
 2. **Cho luồng vẽ của AntiGem một mức xung tối thiểu** (`uclamp.min` 512/1024 cho luồng chính và các `RenderThread`). Chỉ có tác dụng trong lúc đang vẽ.
 
-Rời AntiGem, tắt công tắc, chọn *Mặc định gốc* hoặc gỡ module thì cả hai được trả về như cũ. Dòng tiêu thụ của pin khi bật cao hơn khoảng 0–30 mA trên mức 380 mA, bằng cỡ sai số đo.
+Rời AntiGem quá 10 phút, tắt công tắc, chọn *Mặc định gốc* hoặc gỡ module thì cả hai được trả về như cũ. Giữ thêm 10 phút để lúc quay lại AntiGem là mượt ngay. Dòng tiêu thụ của pin khi bật cao hơn khoảng 0–30 mA trên mức 380 mA, bằng cỡ sai số đo.
+
+---
+
+## Chạy lệnh nhanh hơn khi rời AntiGem
+
+Có công tắc riêng trên WebUI, mặc định bật. Khi bạn sang app khác hoặc tắt màn hình, lệnh nặng được chạy ở mức *Build mượt*. Mở lại AntiGem thì trong khoảng 3 giây lệnh về mức của chế độ đang chọn.
+
+Đo trên vivo V2352A:
+
+| | Siêu mát | Mức khi rời app | Không có module |
+| :--- | :---: | :---: | :---: |
+| Build một app nhỏ thật | 17 giây | 9–11 giây | 7,5 giây |
+| Mở một app khác khi có lệnh nặng chạy ngầm ¹ | 362 ms | 377 ms | không đo |
+
+¹ Khi không có lệnh nào chạy: 317 ms. Trung bình của 4 lần mở.
 
 ---
 
@@ -128,7 +143,7 @@ Rời AntiGem, tắt công tắc, chọn *Mặc định gốc* hoặc gỡ modul
 
 ## Cài đặt
 
-1. Tải bản phát hành mới nhất tại **[GitHub Releases](https://github.com/huyzxr/AntiGem-Smooth/releases/latest)** (`AntiGem_Smooth_v1.4.0_huyzxr.zip`).
+1. Tải bản phát hành mới nhất tại **[GitHub Releases](https://github.com/huyzxr/AntiGem-Smooth/releases/latest)** (`AntiGem_Smooth_v1.5.0_huyzxr.zip`).
 2. Mở **SukiSU Nova / KernelSU / APatch / Magisk Manager** → **Modules** → **Install from storage** → chọn file `.zip`.
 3. **Khởi động lại máy** (hoặc bấm nút **Action** / mở **WebUI** để kích hoạt và tinh chỉnh ngay).
 

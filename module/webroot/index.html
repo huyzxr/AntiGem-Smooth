@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>AntiGem Smooth v1.4.0 · @huyzxr</title>
+  <title>AntiGem Smooth v1.5.0 · @huyzxr</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -881,7 +881,7 @@
       <div class="brand">
         <div class="brand-row">
           <h1>AntiGem Smooth</h1>
-          <span id="verPill" class="ver-pill">v1.4.0</span>
+          <span id="verPill" class="ver-pill">v1.5.0</span>
         </div>
         <div id="deviceLine" class="subtitle">Đang đọc thông tin thiết bị...</div>
       </div>
@@ -1003,10 +1003,18 @@
         <div class="row">
           <div class="row-info">
             <div class="row-title" data-i18n="tBoost">Tăng tốc màn hình khi dùng AntiGem</div>
-            <div class="row-desc" data-i18n="tBoostDesc">Tự chạy khi AntiGem hiện trên màn hình: chữ của AI ra đều hơn, cuộn ít khựng hơn. Rời AntiGem thì trả máy về như cũ.</div>
+            <div class="row-desc" data-i18n="tBoostDesc">Tự chạy khi AntiGem hiện trên màn hình: chữ của AI ra đều hơn, cuộn ít khựng hơn. Rời AntiGem 10 phút thì trả máy về như cũ.</div>
             <div id="boostLast" class="row-desc"></div>
           </div>
           <label class="switch"><input id="swBoost" type="checkbox" /><span class="slider"></span></label>
+        </div>
+        <div class="row">
+          <div class="row-info">
+            <div class="row-title" data-i18n="tAway">Chạy lệnh nhanh hơn khi rời AntiGem</div>
+            <div class="row-desc" data-i18n="tAwayDesc">Khi bạn sang app khác hoặc tắt màn hình, lệnh được chạy ở mức Build mượt. Mở lại AntiGem thì về chế độ đang chọn.</div>
+            <div id="awayNow" class="row-desc"></div>
+          </div>
+          <label class="switch"><input id="swAway" type="checkbox" /><span class="slider"></span></label>
         </div>
 
         <div class="range-block">
@@ -1131,7 +1139,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    const MOD_VER = "1.4.0";
+    const MOD_VER = "1.5.0";
     const ENGINE_CMD = `E="/data/adb/modules/antigem_smooth_huyzxr/bin/antigemsmooth.sh"; [ -f "$E" ] || E="/data/adb/modules_update/antigem_smooth_huyzxr/bin/antigemsmooth.sh"; sh "$E"`;
     const LINE_SEP = String.fromCharCode(30);
     const END_MARK = "ANTIGEMSMOOTH_END";
@@ -1174,9 +1182,13 @@
         pStockDesc: "Tắt hết. Build nhanh nhất nhưng màn hình dễ giật khi có lệnh nặng.",
         secScreen: "Màn hình & lệnh nặng",
         tBoost: "Tăng tốc màn hình khi dùng AntiGem",
-        tBoostDesc: "Tự chạy khi AntiGem hiện trên màn hình: chữ của AI ra đều hơn, cuộn ít khựng hơn. Rời AntiGem thì trả máy về như cũ.",
+        tBoostDesc: "Tự chạy khi AntiGem hiện trên màn hình: chữ của AI ra đều hơn, cuộn ít khựng hơn. Rời AntiGem 10 phút thì trả máy về như cũ.",
         boostLast: "Lần chạy gần nhất:",
         boostNever: "Chưa chạy lần nào từ khi bật dịch vụ. Mở AntiGem là tự chạy.",
+        tAway: "Chạy lệnh nhanh hơn khi rời AntiGem",
+        tAwayDesc: "Khi bạn sang app khác hoặc tắt màn hình, lệnh được chạy ở mức Build mượt. Mở lại AntiGem thì về chế độ đang chọn.",
+        awayNow: "Mức khi rời app: nhân {cpus}, tối đa {cap}%",
+        awaySame: "Chế độ Build mượt đã chạy ở mức này sẵn.",
         rUclamp: "Xung tối đa của lệnh nặng",
         capTxt: "lệnh nặng tối đa",
         secIso: "Cách ly tiến trình & I/O",
@@ -1228,9 +1240,13 @@
         pStockDesc: "Everything off. Fastest builds, but the screen may stutter while heavy commands run.",
         secScreen: "Screen & Heavy Commands",
         tBoost: "Screen boost while using AntiGem",
-        tBoostDesc: "Runs by itself while AntiGem is on screen: AI text appears more evenly and scrolling stutters less. Undone when you leave AntiGem.",
+        tBoostDesc: "Runs by itself while AntiGem is on screen: AI text appears more evenly and scrolling stutters less. Undone 10 minutes after you leave AntiGem.",
         boostLast: "Last active:",
         boostNever: "Not used yet since the service started. It starts when you open AntiGem.",
+        tAway: "Faster commands while you are away",
+        tAwayDesc: "When you switch to another app or turn the screen off, commands run at the Smooth Build level. Back in AntiGem they return to the chosen mode.",
+        awayNow: "Level while away: cores {cpus}, max {cap}%",
+        awaySame: "Smooth Build already runs at this level.",
         rUclamp: "Max clock for heavy commands",
         capTxt: "heavy commands max",
         secIso: "Process & I/O Isolation",
@@ -1487,6 +1503,9 @@
 
       $("swBoost").checked = st.UI_BOOST === "1";
       $("boostLast").textContent = !active || st.UI_BOOST !== "1" ? "" : st.BOOST_LAST ? `${t("boostLast")} ${st.BOOST_LAST}` : t("boostNever");
+      $("swAway").checked = st.AWAY_FAST === "1";
+      $("awayNow").textContent = !active || st.AWAY_FAST !== "1" ? "" : st.PROFILE === "smooth_build" ? t("awaySame") :
+        t("awayNow").replace("{cpus}", st.AWAY_CPUS || "-").replace("{cap}", st.AWAY_UCLAMP || "-");
       [["swQuota", "descQuota", "tQuotaDesc", st.QUOTA_SUPPORTED, st.QUOTA_ENABLE], ["swIo", "descIo", "tIoDesc", st.IO_SUPPORTED, st.IO_ISOLATE]].forEach(([sw, desc, key, supported, on]) => {
         $(sw).disabled = supported !== "1";
         $(sw).checked = supported === "1" && on === "1";
@@ -1560,7 +1579,7 @@
       $("demoBanner").classList.add("show");
       renderStatus({
         MOD_VER, DAEMON_RUNNING: "1", DAEMON_PID: "4821", ENABLED: "1",
-        PROFILE: "balanced", UI_BOOST: "1", BOOST_LAST: "17:24",
+        PROFILE: "balanced", UI_BOOST: "1", BOOST_LAST: "17:24", AWAY_FAST: "1", AWAY_CPUS: "0-5", AWAY_UCLAMP: "70",
         DEVICE: "vivo V2352A", SOC: "SM8635 (8s Gen 3)", NCPU: "8",
         BG_CPUS: "0-6", HEAVY_CPUS: "0-4", UI_RESERVED_CPUS: "7", HEAVY_UCLAMP: "52",
         CGROUP_CPUSET_OK: "1", CGROUP_CPUCTL_OK: "1", CGROUP_UCLAMP_OK: "1",
@@ -1665,6 +1684,7 @@
 
     $("swEnabled").onchange = e => setSetting("ENABLED", e.target.checked ? "1" : "0");
     $("swBoost").onchange = e => setSetting("UI_BOOST", e.target.checked ? "1" : "0");
+    $("swAway").onchange = e => setSetting("AWAY_FAST", e.target.checked ? "1" : "0");
     $("swQuota").onchange = e => setSetting("QUOTA_ENABLE", e.target.checked ? "1" : "0");
     $("swIo").onchange = e => setSetting("IO_ISOLATE", e.target.checked ? "1" : "0");
     $("swOom").onchange = e => setSetting("OOM_GUARD", e.target.checked ? "1" : "0");

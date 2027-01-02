@@ -7,15 +7,17 @@
 # Daemon đưa tiến trình gốc của phiên AntiGem vào nhóm riêng MỘT lần; mọi lệnh sinh ra sau đó
 # tự nằm trong nhóm ấy, nên mỗi vòng chỉ cần xem tiến trình mới.
 # Khi AntiGem ở trên màn hình, daemon còn tăng tốc phần vẽ của app (xem "Tăng tốc màn hình").
+# Khi rời AntiGem, lệnh nặng được chạy nhanh hơn (xem away_state).
 # Phần lặp lại chỉ dùng lệnh có sẵn của shell: bản 1.2.0 tạo ~300 tiến trình con mỗi vòng
 # và ăn 60-70% một nhân nhỏ.
 # ==============================================================================
 
-MOD_VER="1.4.0"
+MOD_VER="1.5.0"
 TOPO_VER="3"
 SCAN_SEC=30        # chu kỳ quét toàn máy tìm phiên AntiGem mới
 GPU_SLEEP_MS=300   # GPU chỉ ngủ sau chừng này mili giây không có việc (mặc định trên V2352A: 80)
 DRAW_MIN=512       # mức CPU tối thiểu cho luồng vẽ của AntiGem (0-1024)
+KEEP_SEC=600       # rời AntiGem chừng này giây mới trả lại phần tăng tốc, để quay lại là mượt ngay
 
 DATA_DIR="/data/adb/antigem_smooth"
 CFG="$DATA_DIR/config.conf"
@@ -30,8 +32,8 @@ GPU_TIMER="/sys/class/kgsl/kgsl-3d0/idle_timer"
 PATH="/data/adb/ksu/bin:/data/adb/ap/bin:/data/adb/magisk:/sbin:/system/bin:/system/xbin:/vendor/bin:$PATH"
 export PATH
 
-CFG_KEYS="ENABLED PROFILE UI_BOOST CUSTOM_UCLAMP QUOTA_ENABLE IO_ISOLATE OOM_GUARD AUTO_REAP_GRADLE REAP_IDLE_MIN POLL_SEC LANG_UI"
-STATE_KEYS="BG_CPUS HEAVY_CPUS UI_RESERVED_CPUS HEAVY_UCLAMP BOOST_LAST CGROUP_CPUSET_OK CGROUP_CPUCTL_OK CGROUP_BLKIO_OK CGROUP_UCLAMP_OK CGROUP_QUOTA_OK"
+CFG_KEYS="ENABLED PROFILE UI_BOOST AWAY_FAST CUSTOM_UCLAMP QUOTA_ENABLE IO_ISOLATE OOM_GUARD AUTO_REAP_GRADLE REAP_IDLE_MIN POLL_SEC LANG_UI"
+STATE_KEYS="BG_CPUS HEAVY_CPUS UI_RESERVED_CPUS HEAVY_UCLAMP AWAY_CPUS AWAY_UCLAMP BOOST_LAST CGROUP_CPUSET_OK CGROUP_CPUCTL_OK CGROUP_BLKIO_OK CGROUP_UCLAMP_OK CGROUP_QUOTA_OK"
 
 [ -d "$DATA_DIR" ] || mkdir -p "$DATA_DIR"
 
@@ -74,7 +76,7 @@ log_msg() {
 # Cấu hình
 # ------------------------------------------------------------------------------
 load_config() {
-  ENABLED=1; PROFILE=balanced; UI_BOOST=1
+  ENABLED=1; PROFILE=balanced; UI_BOOST=1; AWAY_FAST=1
   CUSTOM_UCLAMP=0; QUOTA_ENABLE=1; IO_ISOLATE=1; OOM_GUARD=1
   AUTO_REAP_GRADLE=0; REAP_IDLE_MIN=10; POLL_SEC=3; LANG_UI=auto
 
@@ -268,8 +270,9 @@ resolve_params() {
     smooth_build) HEAVY_CPUS="$FAST_CPUS"; HEAVY_MASK="$FAST_MASK"; HEAVY_UCLAMP=70; HEAVY_SHARES=256; HEAVY_QUOTA=400000; HEAVY_NICE=10 ;;
     *)            HEAVY_CPUS="$BAL_CPUS";  HEAVY_MASK="$BAL_MASK";  HEAVY_UCLAMP=52; HEAVY_SHARES=192; HEAVY_QUOTA=260000; HEAVY_NICE=12 ;;
   esac
-  [ "$CUSTOM_UCLAMP" -ge 25 ] && HEAVY_UCLAMP="$CUSTOM_UCLAMP"
-  PARAMS="$PROFILE $HEAVY_UCLAMP $QUOTA_ENABLE $IO_ISOLATE $OOM_GUARD"
+  AWAY_CPUS="$FAST_CPUS"; AWAY_UCLAMP=70   # khi rời AntiGem: mức "Build mượt"
+  [ "$CUSTOM_UCLAMP" -ge 25 ] && { HEAVY_UCLAMP="$CUSTOM_UCLAMP"; AWAY_UCLAMP="$CUSTOM_UCLAMP"; }
+  PARAMS="$PROFILE $HEAVY_UCLAMP $AWAY_FAST $QUOTA_ENABLE $IO_ISOLATE $OOM_GUARD"
 }
 
 # ------------------------------------------------------------------------------
@@ -322,10 +325,12 @@ cpuctl_group() {
 
 apply_groups() {
   CGROUP_CPUSET_OK=0; CGROUP_CPUCTL_OK=0; CGROUP_UCLAMP_OK=0; CGROUP_QUOTA_OK=0; CGROUP_BLKIO_OK=0
+  if [ "$AWAY" = "1" ]; then set -- "$AWAY_CPUS" "$AWAY_UCLAMP" 256 400000
+  else set -- "$HEAVY_CPUS" "$HEAVY_UCLAMP" "$HEAVY_SHARES" "$HEAVY_QUOTA"; fi
   if [ -n "$CPUSET_ROOT" ] && cpuset_group "$CPUSET_ROOT/antigem_bg" "$BG_CPUS" \
-    && cpuset_group "$CPUSET_ROOT/antigem_heavy" "$HEAVY_CPUS"; then CGROUP_CPUSET_OK=1; fi
+    && cpuset_group "$CPUSET_ROOT/antigem_heavy" "$1"; then CGROUP_CPUSET_OK=1; fi
   if [ -n "$CPUCTL_ROOT" ] && cpuctl_group "$CPUCTL_ROOT/antigem_bg" 100 1024 -1 \
-    && cpuctl_group "$CPUCTL_ROOT/antigem_heavy" "$HEAVY_UCLAMP" "$HEAVY_SHARES" "$HEAVY_QUOTA"; then CGROUP_CPUCTL_OK=1; fi
+    && cpuctl_group "$CPUCTL_ROOT/antigem_heavy" "$2" "$3" "$4"; then CGROUP_CPUCTL_OK=1; fi
   if [ "$IO_SUPPORTED" = "1" ] && [ "$IO_ISOLATE" = "1" ]; then
     [ -d "$BLKIO_ROOT/antigem_bg" ] || mkdir "$BLKIO_ROOT/antigem_bg"
     for _w in blkio.bfq.weight blkio.weight; do
@@ -470,6 +475,17 @@ look_top_app() {
   done
 }
 
+# AntiGem không ở trên màn hình (đang ở app khác, hoặc đã tắt màn hình) -> AWAY=1: lệnh nặng không còn tranh chỗ
+# với phần vẽ của AntiGem nên được chạy ở mức "Build mượt". Đo trên V2352A khi có lệnh nặng chạy ngầm: màn hình chính
+# trễ 1,3% khung hình như khi không có lệnh, app khác mở trong 377 ms (Siêu mát: 362 ms, không có lệnh: 317 ms).
+# Cho lệnh 7 nhân và hết xung, dù ưu tiên thấp nhất, thì lên 433 ms nên không dùng. Trả về 0 khi vừa đổi.
+away_state() {
+  _aw=0
+  [ "$AWAY_FAST" = "1" ] && [ -z "$UI_PID" ] && [ -r "$CPUSET_ROOT/top-app/cgroup.procs" ] && _aw=1
+  [ "$_aw" != "$AWAY" ] || return 1
+  AWAY="$_aw"
+}
+
 # Áp lại công tắc OOM và I/O cho tiến trình đã ở trong nhóm
 sync_members() {
   members
@@ -501,9 +517,10 @@ undo_old_nice() {
 }
 
 # ------------------------------------------------------------------------------
-# Tăng tốc màn hình, chỉ khi AntiGem đang hiện trên màn hình
+# Tăng tốc màn hình: bật khi AntiGem hiện trên màn hình, trả lại khi đã rời app quá KEEP_SEC giây
 # Đo trên V2352A lúc AI trả lời: chữ ra khoảng 10 lần mỗi giây, mà GPU ngủ sau 80 ms và mất 10-17 ms để thức dậy,
-# nên gần như lần nào cũng trễ khung hình. Luồng vẽ thì bị chạy ở xung thấp vì mỗi lần chỉ có chút việc.
+# nên cứ nghỉ hơn 80 ms là 30-47% khung hình phải chờ GPU. Luồng vẽ thì bị chạy ở xung thấp vì mỗi lần chỉ có chút việc.
+# Bản 1.4.0 trả lại ngay khi rời app, nên mỗi lần quay lại có tới 3 giây chưa được tăng tốc.
 # ------------------------------------------------------------------------------
 # clamp_draw <pid app> <mức CPU tối thiểu, -1 = mặc định>: luồng chính và các luồng RenderThread
 clamp_draw() {
@@ -516,9 +533,10 @@ clamp_draw() {
 
 screen_boost() {
   if [ "$UI_BOOST" != "1" ] || [ -z "$UI_PID" ]; then
-    [ -n "$BOOST_PID" ] && boost_off
+    [ -n "$BOOST_PID" ] && { [ "$UI_BOOST" != "1" ] || [ $((NOW - _ui_seen)) -ge "$KEEP_SEC" ]; } && boost_off
     return
   fi
+  _ui_seen="$NOW"
   if [ "$UI_PID" != "$BOOST_PID" ]; then
     boost_off
     rd "$GPU_TIMER"; echo "$UI_PID ${R:-0}" > "$BOOST_FILE"
@@ -543,7 +561,7 @@ boost_off() {
 # Trả mọi thứ về mặc định
 # ------------------------------------------------------------------------------
 stock_params() {
-  BG_CPUS="$ALL_CPUS"; HEAVY_CPUS="$ALL_CPUS"; UI_RESERVED_CPUS=none; HEAVY_UCLAMP=100
+  BG_CPUS="$ALL_CPUS"; HEAVY_CPUS="$ALL_CPUS"; AWAY_CPUS="$ALL_CPUS"; UI_RESERVED_CPUS=none; HEAVY_UCLAMP=100; AWAY_UCLAMP=100
   CGROUP_CPUSET_OK=0; CGROUP_CPUCTL_OK=0; CGROUP_BLKIO_OK=0; CGROUP_UCLAMP_OK=0; CGROUP_QUOTA_OK=0
 }
 
@@ -686,7 +704,7 @@ daemon_loop() {
   done
   log_msg "daemon khởi động (pid=$$, ver=$MOD_VER)"
 
-  TOTAL=0; GR_TAB=""; GR_LAST=0; BR_SEEN=""; BOOST_LAST=""
+  TOTAL=0; GR_TAB=""; GR_LAST=0; BR_SEEN=""; BOOST_LAST=""; AWAY=0
   _applied=""; _next_scan=0
   while :; do
     rd "$PID_FILE"; [ "$R" = "$$" ] || exit 0   # đã có daemon khác thay thế
@@ -696,11 +714,15 @@ daemon_loop() {
     now; resolve_params
     if [ "$PARAMS" != "$_applied" ]; then
       FB_DONE=""; apply_groups; sync_members; write_state
-      _applied="$PARAMS"
+      _applied="$PARAMS"; _said=0
       log_msg "chế độ $PROFILE: điều khiển dùng nhân $BG_CPUS, lệnh nặng dùng nhân $HEAVY_CPUS và tối đa $HEAVY_UCLAMP% xung"
     fi
 
     sort_new; look_top_app
+    if away_state; then
+      apply_groups
+      [ "$AWAY$_said" = "10" ] && [ "$PROFILE" != "smooth_build" ] && { _said=1; log_msg "rời AntiGem: lệnh nặng được dùng nhân $AWAY_CPUS và tối đa $AWAY_UCLAMP% xung, quay lại thì về mức của chế độ"; }
+    fi
     is_screen_on && _on=1 || _on=0
     [ "$_on" = "1" ] && screen_boost   # tắt màn hình thì giữ nguyên, để mở khóa là có ngay
     if [ "$NOW" -ge "$_next_scan" ] || [ "$NEW_BR" = "1" ]; then
@@ -727,6 +749,7 @@ apply_now() {
   if is_off; then stop_daemon; restore_stock; return; fi
   BOOST_LAST=""
   daemon_is_running && [ -f "$STATE_FILE" ] && . "$STATE_FILE"
+  look_top_app; away_state
   resolve_params; apply_groups; discover; sort_new; sync_members; write_state
   daemon_is_running || { spawn_daemon; sleep 1; }
 }
@@ -842,7 +865,7 @@ cmd_bundle() {
 cmd_set() {
   load_config
   case "$1" in
-    ENABLED|UI_BOOST|QUOTA_ENABLE|IO_ISOLATE|OOM_GUARD|AUTO_REAP_GRADLE)
+    ENABLED|UI_BOOST|AWAY_FAST|QUOTA_ENABLE|IO_ISOLATE|OOM_GUARD|AUTO_REAP_GRADLE)
       case "$2" in 0|1) ;; *) echo "ERR=INVALID_BOOL"; return 1 ;; esac ;;
     PROFILE)
       case "$2" in cool|balanced|smooth_build|stock) ;; *) echo "ERR=INVALID_PROFILE"; return 1 ;; esac ;;
@@ -873,6 +896,7 @@ cmd_quick_boost() {
   echo "============================================"
   echo "- Chế độ đang áp dụng : $PROFILE"
   echo "- Nhân cho AntiGem    : điều khiển $BG_CPUS, lệnh nặng $HEAVY_CPUS (tối đa $HEAVY_UCLAMP% xung)"
+  [ "$AWAY_FAST" = 1 ] && echo "- Khi rời AntiGem     : lệnh nặng $AWAY_CPUS (tối đa $AWAY_UCLAMP% xung)"
   echo "- Tăng tốc màn hình   : $([ "$UI_BOOST" = 1 ] && echo 'bật, tự chạy khi mở AntiGem' || echo 'tắt')"
   echo "- Nhân dành cho UI    : $UI_RESERVED_CPUS"
   echo "- Dịch vụ nền         : $(daemon_is_running && echo 'đang chạy' || echo 'đã dừng')"

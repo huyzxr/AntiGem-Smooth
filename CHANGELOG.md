@@ -1,5 +1,9 @@
 # Changelog — AntiGem Smooth
 
+## v1.5.0 (2027-01-02)
+- **Chạy lệnh nhanh hơn khi rời AntiGem** (mới, có công tắc, mặc định bật): sang app khác hoặc tắt màn hình thì lệnh nặng chạy ở mức Build mượt, mở lại AntiGem thì về chế độ đang chọn. Trước đây chế độ Siêu mát kìm lệnh cả khi không ai nhìn vào AntiGem. Build một app nhỏ trên V2352A: 17 giây còn 9–11 giây.
+- **Quay lại AntiGem là mượt ngay**: phần tăng tốc màn hình được giữ thêm 10 phút sau khi rời app. Bản 1.4.0 tắt ngay khi rời app, nên mỗi lần quay lại có tới 3 giây chưa được tăng tốc.
+
 ## v1.4.0 (2027-01-01)
 - **Tăng tốc màn hình khi dùng AntiGem** (mới, có công tắc): tự chạy khi AntiGem hiện trên màn hình và trả lại như cũ khi rời app. Giữ GPU không ngủ giữa hai lần chữ hiện ra, và cho luồng vẽ của AntiGem một mức xung tối thiểu. Đo trong app AntiGem thật trên V2352A: khung hình trễ từ 21–75% xuống 0%, khi có lệnh nặng chạy kèm thì từ 18% xuống 0%.
 - **Chữ của AI ra đều hơn lúc đang build**: cầu nối và các agent chạy thoáng ở mọi chế độ, chỉ lệnh nặng bị giới hạn. Với chương trình giả lập, độ trễ của chữ ở những lần chậm giảm khoảng một nửa.

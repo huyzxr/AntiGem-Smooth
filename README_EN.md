@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/banner.svg" alt="AntiGem Smooth v1.4.0 Banner" width="100%" />
+  <img src="assets/banner.svg" alt="AntiGem Smooth v1.5.0 Banner" width="100%" />
 
   <br/><br/>
 
@@ -16,7 +16,7 @@
   <br/>
 
   **[🌐 Showcase & Live Interactive WebUI Demo](https://huyzxr.github.io/AntiGem-Smooth/)** ·
-  **[⬇️ Download ZIP v1.4.0](https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.4.0/AntiGem_Smooth_v1.4.0_huyzxr.zip)** ·
+  **[⬇️ Download ZIP v1.5.0](https://github.com/huyzxr/AntiGem-Smooth/releases/download/v1.5.0/AntiGem_Smooth_v1.5.0_huyzxr.zip)** ·
   **[📜 Changelog](CHANGELOG.md)**
 
 </div>
@@ -87,7 +87,22 @@ It has its own switch in the WebUI and is on by default. The service notices tha
 1. **Keeps the GPU from sleeping between two pieces of text**: the delay before it sleeps goes from `80` to `300 ms` (Adreno GPUs).
 2. **Gives AntiGem's drawing threads a minimum clock** (`uclamp.min` 512/1024 for the main thread and the `RenderThread`s). It only has an effect while something is being drawn.
 
-Both are undone when you leave AntiGem, turn the switch off, choose *Stock* or uninstall. The battery current was about 0–30 mA higher on a level of 380 mA, which is about the size of the measuring error.
+Both are undone 10 minutes after you leave AntiGem, or when you turn the switch off, choose *Stock* or uninstall. They stay for those 10 minutes so that AntiGem is smooth at once when you come back. The battery current was about 0–30 mA higher on a level of 380 mA, which is about the size of the measuring error.
+
+---
+
+## Faster commands while you are away
+
+It has its own switch in the WebUI and is on by default. When you switch to another app or turn the screen off, heavy commands run at the *Smooth Build* level. Back in AntiGem they return to the level of the chosen mode within about 3 seconds.
+
+Measured on the vivo V2352A:
+
+| | Ultra Cool | Level while away | No module |
+| :--- | :---: | :---: | :---: |
+| Building a small real app | 17 s | 9–11 s | 7.5 s |
+| Opening another app while a heavy command runs ¹ | 362 ms | 377 ms | not measured |
+
+¹ Without any command running: 317 ms. Average of 4 launches.
 
 ---
 
@@ -115,7 +130,7 @@ The price is that **heavy commands run slower**, because they have to give way (
 
 ## Installation
 
-1. Download the latest release ZIP from **[GitHub Releases](https://github.com/huyzxr/AntiGem-Smooth/releases/latest)** (`AntiGem_Smooth_v1.4.0_huyzxr.zip`).
+1. Download the latest release ZIP from **[GitHub Releases](https://github.com/huyzxr/AntiGem-Smooth/releases/latest)** (`AntiGem_Smooth_v1.5.0_huyzxr.zip`).
 2. Flash in **SukiSU Nova / KernelSU / APatch / Magisk Manager**.
 3. Reboot (or tap **Action** / open **WebUI** to activate immediately).
 4. Uninstalling stops the daemon, returns all AntiGem processes to their stock groups and removes the temporary cgroups.
